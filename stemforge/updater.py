@@ -13,9 +13,11 @@ Métodos de actualización, del más liviano al más pesado:
   <datos>/updates/<versión>/ y stemforge/__init__.py lo carga desde ahí al reiniciar. No se toca la
   instalación (la firma del .app de macOS sigue válida). Si no arranca, se vuelve a la instalada.
 - «full»: cambió el runtime. Se baja el instalador de esta plataforma (DMG, Setup.exe CPU o CUDA),
-  se instala al cerrar la app y se vuelve a abrir.
+  se instala al cerrar la app y se vuelve a abrir. Desde la 0.5.0 los instaladores se distribuyen
+  solo por torrent y el manifiesto no los lista: este método queda para manifiestos que sí los traigan.
 - «git»: copia de desarrollo: git pull (+ reinstalar dependencias si cambiaron).
-- «manual»: no se puede automatizar (p. ej. carpeta portable de Windows): se abre la página de la release.
+- «manual»: no se puede automatizar (carpeta portable de Windows, o cambió el runtime y el manifiesto no
+  trae instaladores): se abren las notas de la release, con los enlaces torrent.
 """
 from __future__ import annotations
 

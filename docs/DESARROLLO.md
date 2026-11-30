@@ -65,8 +65,13 @@ los instaladores como artefactos.
 2. `./build_app.sh` (DMG) y un tag `vX.Y.Z` en GitHub: el workflow de Windows compila los dos `Setup.exe`.
    Copia a `dist/` el DMG y los instaladores de Windows (`gh run download <id>`).
 3. `.venv/bin/python tools/make_update_assets.py` crea `dist/stemforge-app-X.Y.Z.zip` y `dist/latest.json`.
-4. `gh release create vX.Y.Z` con **todos** los archivos que lista el paso 3. La app consulta
-   `releases/latest/download/latest.json`, así que la release debe quedar marcada como «Latest».
+4. **Los instaladores se distribuyen solo por torrent, nunca como archivos de la release.** Crea un torrent
+   por instalador (DMG, `Setup.exe`, y una carpeta `StemForge-X.Y.Z-CUDA/` con el `-CUDA-Setup.exe` y su
+   `.bin`), con trackers UDP públicos, y déjalos sembrando sin límite de ratio. Retira los de la versión
+   anterior.
+5. `gh release create vX.Y.Z` con el zip y `latest.json` del paso 3 y los tres `.torrent`; en las notas, los
+   enlaces magnet y el SHA-256 de cada instalador. La app consulta `releases/latest/download/latest.json`,
+   así que la release debe quedar marcada como «Latest». Solo la release «Latest» lleva torrents.
 
 **Probar una actualización antes de publicarla:** genera los archivos en una carpeta local
 (`tools/make_update_assets.py --dist <carpeta> --base-url file://<carpeta>`) y abre la app con
@@ -77,10 +82,11 @@ los instaladores como artefactos.
 - **Pequeña** (mismo `RUNTIME`): se baja solo el paquete `stemforge` (≈ 0,3 MB) a
   `<datos>/updates/<versión>/` y `stemforge/__init__.py` lo carga desde ahí al reiniciar. La instalación no se
   modifica. Si la versión nueva no arranca, la siguiente vez se usa la instalada.
-- **Completa** (cambió el `RUNTIME`): se baja el instalador de la plataforma (DMG, `Setup.exe` CPU o CUDA),
-  se instala al cerrar la app y se vuelve a abrir.
+- **Completa** (cambió el `RUNTIME`): como los instaladores solo están por torrent, `latest.json` no los
+  lista y el aviso pasa a ser **manual**: «Novedades» abre la release con los magnets. (El updater sigue
+  sabiendo instalar un DMG/`Setup.exe` si un manifiesto los trae; lo usa el e2e de Windows.)
 - **git** (copia de desarrollo): `git pull` en `main` (+ dependencias con `uv` si cambiaron).
-- **manual** (carpeta portable de Windows): el aviso enlaza a la release.
+- **manual** (carpeta portable de Windows, o actualización completa): el aviso enlaza a la release.
 
 Todo lo descargado se verifica con SHA-256. Las versiones 0.2.x no traen el actualizador.
 
@@ -137,7 +143,7 @@ stemforge/
   presets.py   modos = cadenas de pasos (modelo, entrada, mapeo de stems)
   engine.py    ejecuta los pasos con audio-separator, suma residuos, exporta con ffmpeg
   jobs.py      cola con un hilo trabajador, progreso y cancelación
-  sessions.py  sesiones del mezclador: pistas de un trabajo o de una carpeta, metrónomo, versiones transpuestas
+  sessions.py  sesiones del mezclador: pistas de un trabajo o de una carpeta, metrónomo, versiones transpuestas, exportar la mezcla
   analysis.py  tempo (librosa: BPM + pulsos), metrónomo y transposición (ffmpeg)
   server.py    API FastAPI solo en 127.0.0.1 (token por sesión + control de Host)
   app.py       ventana nativa (pywebview: WebKit en Mac, WebView2 en Windows) o navegador

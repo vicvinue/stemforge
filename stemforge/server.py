@@ -316,10 +316,65 @@ def export_session(session_id: str, body: ExportIn):
         raise HTTPException(500, f"No se pudo guardar: {exc}") from exc
 
 
-@app.post("/api/sessions/{session_id}/reveal", dependencies=[Depends(guard)])
-def reveal_session(session_id: str, sub: str | None = None):
-    """Abre la carpeta de la sesión (o una subcarpeta suya, p. ej. la versión transpuesta)."""
+class MixPart(BaseModel):
+    key: str
+    volume: float
+    pan: float = 0.0          # -1 (izquierda) … +1 (derecha)
+    clips: list[list[float]] | None = None   # [[desplazamiento, inicio, fin], …]; None = el archivo entero
+
+
+class CountIn(BaseModel):
+    volume: float = 0.8
+    pan: float = 0.0
+
+
+class MixIn(BaseModel):
+    tracks: list[MixPart]
+    semitones: int = 0
+    count_in: CountIn | None = None   # el archivo empieza con 2 compases de cuenta previa
+
+
+@app.post("/api/sessions/{session_id}/mix", dependencies=[Depends(guard)])
+def export_mix(session_id: str, body: MixIn):
+    """Guarda la mezcla tal como suena (volúmenes, paneo, silencio, solo y tono) en la carpeta del proyecto."""
     session = _session_or_404(session_id)
+    try:
+        count = (body.count_in.volume, body.count_in.pan) if body.count_in else None
+        return session.export_mix([(p.key, p.volume, p.pan, p.clips) for p in body.tracks], body.semitones,
+                                  settings.mp3_bitrate, count)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Una de las pistas ya no está en la carpeta") from exc
+    except (OSError, RuntimeError) as exc:
+        raise HTTPException(500, f"No se pudo exportar la mezcla: {exc}") from exc
+
+
+class LayoutIn(BaseModel):
+    clips: dict[str, list[list[float]] | None]
+
+
+@app.post("/api/sessions/{session_id}/layout", dependencies=[Depends(guard)])
+def session_layout(session_id: str, body: LayoutIn):
+    """Guarda la edición de las pistas (clips: movidos, divididos o eliminados) en la sesión y en stemforge.json."""
+    try:
+        return {"clips": _session_or_404(session_id).set_clips(body.clips)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/api/sessions/{session_id}/reveal", dependencies=[Depends(guard)])
+def reveal_session(session_id: str, sub: str | None = None, file: str | None = None):
+    """Abre la carpeta de la sesión (o una subcarpeta suya, p. ej. la versión transpuesta).
+
+    Con `file` muestra ese archivo de la carpeta seleccionado (p. ej. la mezcla exportada).
+    """
+    session = _session_or_404(session_id)
+    if file:
+        target = (session.folder / file).resolve()
+        if target.parent != session.folder.resolve() or not target.is_file():
+            raise HTTPException(404, "Archivo no encontrado")
+        return {"ok": osutil.reveal_file(target)}
     folder = session.folder
     if sub:
         folder = (session.folder / sub).resolve()

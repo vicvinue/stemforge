@@ -1,13 +1,14 @@
 """Genera los archivos que usa el actualizador de StemForge para una release.
 
 - dist/stemforge-app-<versión>.zip  paquete stemforge (código + interfaz), para actualizaciones pequeñas
-- dist/latest.json                 manifiesto: versión, runtime, y nombre/URL/tamaño/SHA-256 de cada archivo
+- dist/latest.json                 manifiesto: versión, runtime, y nombre/URL/tamaño/SHA-256 del paquete
 
-Busca en dist/ los instaladores de esa versión (los que falten se omiten del manifiesto):
-  StemForge-<v>.dmg · StemForge-<v>-Setup.exe · StemForge-<v>-CUDA-Setup.exe (+ -N.bin)
+Los instaladores (DMG, Setup.exe) se distribuyen SOLO por torrent, no en GitHub: el manifiesto no
+los lista («full» queda vacío). Si cambia el RUNTIME, la app ofrece la versión nueva como descarga
+manual y abre las notas de la release, donde están los magnets y los .torrent.
 
 Uso:  .venv/bin/python tools/make_update_assets.py [--dist dist] [--base-url URL]
-Luego se suben a la release todos los archivos listados (ver README, «Publicar una versión»).
+Luego se suben a la release los archivos listados (ver docs/DESARROLLO.md, «Publicar una versión»).
 """
 from __future__ import annotations
 
@@ -15,7 +16,6 @@ import argparse
 import hashlib
 import json
 import re
-import sys
 import zipfile
 from pathlib import Path
 
@@ -70,26 +70,12 @@ def main(argv: list[str] | None = None) -> list[Path]:
     build_app_zip(app_zip)
     files = [app_zip]
 
-    full: dict[str, list[dict]] = {}
-    candidates = {
-        "mac-arm64": [dist / f"StemForge-{version}.dmg"],
-        "win-cpu": [dist / f"StemForge-{version}-Setup.exe"],
-        "win-cuda": [dist / f"StemForge-{version}-CUDA-Setup.exe",
-                     *sorted(dist.glob(f"StemForge-{version}-CUDA-Setup-*.bin"))],
-    }
-    for key, paths in candidates.items():
-        if paths[0].is_file():
-            full[key] = [asset(p, base_url) for p in paths]
-            files += paths
-        else:
-            print(f"(sin {paths[0].name}: «{key}» no tendrá actualización completa)", file=sys.stderr)
-
     manifest = {
         "version": version,
         "runtime": runtime,
         "notes_url": f"https://github.com/{REPO}/releases/tag/v{version}",
         "app": asset(app_zip, base_url),
-        "full": full,
+        "full": {},                  # instaladores solo por torrent (ver arriba)
     }
     latest = dist / "latest.json"
     latest.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

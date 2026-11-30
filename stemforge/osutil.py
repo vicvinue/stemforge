@@ -92,6 +92,23 @@ def open_folder(path: str | Path) -> bool:
         return False
 
 
+def reveal_file(path: str | Path) -> bool:
+    """Muestra el archivo seleccionado en el Finder / Explorador (si no se puede, abre su carpeta)."""
+    target = Path(path)
+    try:
+        if IS_WINDOWS:
+            # Como cadena: con una lista, subprocess pondría comillas alrededor de «/select,…» y explorer
+            # lo ignora (abre Documentos). explorer termina con código 1 aunque funcione: no se revisa.
+            subprocess.Popen(f'explorer /select,"{target}"')
+            return True
+        if IS_MAC:
+            subprocess.run(["open", "-R", str(target)], check=False)
+            return True
+    except OSError:
+        pass
+    return open_folder(target.parent)
+
+
 def choose_folder(prompt: str, initial: str | None = None) -> str | None:
     """Muestra el selector nativo de carpetas. Devuelve la ruta elegida o None si se cancela."""
     if _folder_picker is not None:

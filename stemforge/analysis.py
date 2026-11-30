@@ -109,6 +109,21 @@ def render(src: Path, dst: Path, semitones: int = 0) -> Path:
     return dst
 
 
+def decode(src: Path, dst: Path, sample_rate: int) -> Path:
+    """Convierte cualquier audio a WAV float32 a `sample_rate` Hz (para mezclarlo con numpy)."""
+    from .engine import ffmpeg_bin
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-vn",
+           "-ar", str(sample_rate), "-c:a", "pcm_f32le", str(dst)]
+    proc = subprocess.run(cmd, capture_output=True, text=True,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if proc.returncode != 0:
+        dst.unlink(missing_ok=True)
+        raise RuntimeError(f"ffmpeg falló: {proc.stderr.strip()[-400:]}")
+    return dst
+
+
 # --------------------------------------------------------------------------- metrónomo
 METRONOME_KEY = "metronome"
 METRONOME_LABEL = "Metrónomo"
@@ -116,15 +131,55 @@ _CLICK_FREQ = 1760.0
 _CLICK_SECONDS = 0.04
 _CLICK_DECAY = 0.007
 _CLICK_GAIN = 0.55
+ACCENT_FREQ = 2349.0           # primer clic de cada compás de la cuenta previa (más agudo)
+COUNT_IN_CLICKS = 8            # cuenta previa: 2 compases de 4
+
+
+def click_wave(sr: int = 44100, freq: float = _CLICK_FREQ) -> np.ndarray:
+    """Un clic (mono, float32). La interfaz genera exactamente el mismo en Web Audio."""
+    t = np.arange(int(round(_CLICK_SECONDS * sr))) / sr
+    return (_CLICK_GAIN * np.sin(2 * np.pi * freq * t) * np.exp(-t / _CLICK_DECAY)).astype(np.float32)
+
+
+def count_in(beats: list[float], bpm: float | None, clicks: int = COUNT_IN_CLICKS) -> dict | None:
+    """Cuenta previa de `clicks` pulsos antes de la canción, al tempo de su comienzo.
+
+    El pulso siguiente a la cuenta cae en el primer pulso detectado. Si la cuenta empezaría antes del
+    inicio del audio, la canción se desplaza `preroll` segundos. Devuelve tiempos en la línea de tiempo
+    con la cuenta (canción desde `preroll`), o None si no se conoce el tempo.
+    """
+    beats = [float(b) for b in beats or []]
+    if len(beats) >= 2:
+        n = min(4, len(beats) - 1)
+        period = (beats[n] - beats[0]) / n
+    elif bpm:
+        period = 60.0 / float(bpm)
+    else:
+        return None
+    if not period or period <= 0:
+        return None
+    first = beats[0] if beats else 0.0
+    times = [first - k * period for k in range(clicks, 0, -1)]
+    pre = max(0.0, -times[0])
+    return {"preroll": round(pre, 4), "period": round(period, 5), "clicks": [round(t + pre, 4) for t in times]}
+
+
+def count_in_signal(plan: dict, sr: int = 44100) -> np.ndarray:
+    """Los clics de la cuenta (mono), desde el inicio de la línea de tiempo hasta el último clic."""
+    normal, accent = click_wave(sr), click_wave(sr, ACCENT_FREQ)
+    out = np.zeros(int(round(plan["clicks"][-1] * sr)) + len(normal), dtype=np.float32)
+    for k, t in enumerate(plan["clicks"]):
+        i, c = int(round(t * sr)), accent if k % 4 == 0 else normal
+        out[i:i + len(c)] += c
+    return out
 
 
 def metronome_signal(beats: list[float], duration: float, sr: int = 44100) -> np.ndarray:
     """Pista de clics (mono, float32) con un clic en cada pulso, del largo de la canción."""
     length = max(1, int(round(duration * sr)))
     out = np.zeros(length, dtype=np.float32)
-    n = int(round(_CLICK_SECONDS * sr))
-    t = np.arange(n) / sr
-    click = (_CLICK_GAIN * np.sin(2 * np.pi * _CLICK_FREQ * t) * np.exp(-t / _CLICK_DECAY)).astype(np.float32)
+    click = click_wave(sr)
+    n = len(click)
     for b in beats:
         i = int(round(float(b) * sr))
         if 0 <= i < length:

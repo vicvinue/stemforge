@@ -230,3 +230,193 @@ def test_export_transposed(tmp_path, monkeypatch):
     # Guardar otra vez el mismo tono no pisa la anterior
     assert s.export_transposed(2)["name"] == "Tono +2 semitonos (2)"
     assert s.export_transposed(-1)["name"] == "Tono -1 semitono"
+
+
+# ------------------------------------------------------------------------ exportar mezcla
+def _tone(path: Path, amp: float, secs: float = 1.0, sr: int = SR, mono: bool = False, fmt: str | None = None) -> Path:
+    y = np.full(int(sr * secs), amp, dtype=np.float32)
+    sf.write(str(path), y if mono else np.stack([y, y], 1), sr, subtype="FLOAT" if fmt is None else fmt)
+    return path
+
+
+def test_export_mix_respects_volumes_and_selection(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    folder = tmp_path / "song"
+    folder.mkdir()
+    _tone(folder / "S - Voz.wav", 0.2)
+    _tone(folder / "S - Bajo.wav", 0.1, secs=2.0, mono=True)          # mono y más larga
+    _tone(folder / "S - Batería.wav", 0.3, sr=48000)                  # otra frecuencia de muestreo
+    s = sessions.session_from_folder(folder)
+    s.tempo_state = "done"
+
+    r = s.export_mix([("vocals", 0.5), ("bass", 1.5), ("drums", 0.0)])   # volumen 0 = no entra
+    out = folder / "S - Mezcla (Voz + Bajo).wav"
+    assert r["file"] == out.name and r["tracks"] == ["Voz", "Bajo"] and r["gain_db"] == 0
+    y, sr = sf.read(str(out), dtype="float32", always_2d=True)
+    assert sr == SR and y.shape == (2 * SR, 2)                        # largo de la pista más larga, estéreo
+    assert np.allclose(y[100], 0.5 * 0.2 + 1.5 * 0.1, atol=1e-4)      # mono suma igual en L y R
+    assert np.allclose(y[-100], 0.15, atol=1e-4)
+    # Otra vez: no se pisa; y al reabrir la carpeta aparece como mezcla (silenciada por defecto)
+    assert s.export_mix([("vocals", 0.5), ("bass", 1.5)])["file"] == "S - Mezcla (Voz + Bajo) (2).wav"
+    assert {t.key for t in sessions.session_from_folder(folder).tracks} >= {"mezcla", "mezcla-2"}
+
+    # Frecuencias distintas: se remuestrea a la de la primera pista
+    r = s.export_mix([("vocals", 1.0), ("drums", 1.0)])
+    y, sr = sf.read(str(folder / r["file"]), dtype="float32")
+    assert sr == SR and abs(len(y) - SR) < 50 and np.allclose(y[SR // 2], 0.5, atol=1e-3)
+    assert not any((tmp_path / "pitch").rglob("mix-*"))               # sin temporales
+
+
+def test_export_mix_avoids_clipping_and_errors(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    for n in ("Voz", "Bajo", "Guitarra", "Piano", "Otros"):
+        _tone(tmp_path / f"S - {n}.wav", 0.4)
+    s = sessions.session_from_folder(tmp_path)
+    keys = [t.key for t in s.tracks]
+    r = s.export_mix([(k, 1.0) for k in keys])
+    assert r["file"] == "S - Mezcla (5 pistas).wav" and r["gain_db"] < 0
+    y, _ = sf.read(str(tmp_path / r["file"]), dtype="float32")
+    assert abs(float(np.abs(y).max()) - sessions.MIX_CEILING) < 1e-3
+    with pytest.raises(ValueError):
+        s.export_mix([])
+    with pytest.raises(ValueError):
+        s.export_mix([("no-existe", 1.0)])
+    with pytest.raises(ValueError):
+        s.export_mix([(keys[0], 3.0)])
+
+
+def test_export_mix_transposed_keeps_format(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    _clicks(tmp_path / "S - Voz.wav", 100, secs=4)
+    _clicks(tmp_path / "S - Batería.wav", 100, secs=4, freq=200)
+    (tmp_path / "stemforge.json").write_text(json.dumps({"format": "flac"}))
+    s = sessions.session_from_folder(tmp_path)
+    r = s.export_mix([("vocals", 1.0), ("drums", 1.0)], semitones=2)
+    assert r["file"] == "S - Mezcla (Voz + Batería) (+2).flac"
+    assert sf.info(str(tmp_path / r["file"])).format == "FLAC"
+    # Solo batería (sin tono): el nombre no lleva el tono
+    assert s.export_mix([("drums", 1.0)], semitones=2)["file"] == "S - Mezcla (Batería).flac"
+
+
+def test_pan_law_matches_web_audio():
+    x = np.array([[0.4, 0.2]], dtype=np.float32)
+    assert np.allclose(sessions.pan_stereo(x, 0.0), x)
+    assert np.allclose(sessions.pan_stereo(x, -1.0), [[0.6, 0.0]], atol=1e-6)      # todo a la izquierda
+    assert np.allclose(sessions.pan_stereo(x, 1.0), [[0.0, 0.6]], atol=1e-6)
+    g = np.cos(0.5 * np.pi / 2)                                                     # -0.5: x = 0.5
+    assert np.allclose(sessions.pan_stereo(x, -0.5), [[0.4 + 0.2 * g, 0.2 * np.sin(0.5 * np.pi / 2)]], atol=1e-6)
+
+
+def test_export_mix_applies_pan(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    _tone(tmp_path / "S - Voz.wav", 0.2)
+    _tone(tmp_path / "S - Bajo.wav", 0.1, mono=True)
+    s = sessions.session_from_folder(tmp_path)
+    r = s.export_mix([("vocals", 1.0, -1.0), ("bass", 1.0, 1.0)])
+    y, _ = sf.read(str(tmp_path / r["file"]), dtype="float32")
+    assert np.allclose(y[100], [0.4, 0.2], atol=1e-4)                 # voz a la izq. (L+R), bajo a la der.
+    with pytest.raises(ValueError):
+        s.export_mix([("vocals", 1.0, 2.0)])
+    assert s.to_dict()["beats"] == [] and "beats" in s.tempo()
+
+
+# ------------------------------------------------------------------------- cuenta previa
+def test_count_in_plan():
+    beats = [0.3 + 0.5 * i for i in range(20)]
+    plan = analysis.count_in(beats, 120.0)
+    assert plan["period"] == pytest.approx(0.5) and plan["preroll"] == pytest.approx(3.7)
+    assert plan["clicks"] == pytest.approx([0.5 * k for k in range(8)])      # empieza en 0
+    assert plan["clicks"][-1] + plan["period"] == pytest.approx(beats[0] + plan["preroll"])   # 9.º = 1.er pulso
+    long_intro = analysis.count_in([5.0 + 0.5 * i for i in range(10)], None)
+    assert long_intro["preroll"] == 0 and long_intro["clicks"][0] == pytest.approx(1.0)
+    assert analysis.count_in([], 100.0)["preroll"] == pytest.approx(4.8)       # solo BPM: desde el inicio
+    assert analysis.count_in([], None) is None
+
+
+def test_export_mix_with_count_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    _tone(tmp_path / "S - Voz.wav", 0.2, secs=2.0)
+    (tmp_path / "stemforge.json").write_text(json.dumps({"bpm": 120.0, "beats": [0.25 + 0.5 * i for i in range(4)]}))
+    s = sessions.session_from_folder(tmp_path)
+    plan = s.to_dict()["count_in"]
+    assert plan["preroll"] == pytest.approx(3.75)
+    voz = next(t.key for t in s.tracks if t.label == "Voz")
+    r = s.export_mix([(voz, 1.0)], count_in=(0.5, 1.0))                        # cuenta a la derecha
+    assert r["file"] == "S - Mezcla con cuenta (Voz).wav" and r["preroll"] == pytest.approx(3.75)
+    y, sr = sf.read(str(tmp_path / r["file"]), dtype="float32")
+    pre = int(round(3.75 * sr))
+    assert abs(len(y) - (pre + 2 * sr)) <= 1                                  # cuenta + canción completa
+    assert np.allclose(y[pre + 100], 0.2, atol=1e-4)                          # la voz entra después de la cuenta
+    for k, t in enumerate(plan["clicks"]):                                    # 8 clics, solo en el canal derecho
+        i = int(round(t * sr))
+        seg = y[i:i + int(0.02 * sr)]
+        assert np.abs(seg[:, 1]).max() > 0.2 and np.abs(seg[:, 0]).max() < 1e-6, k
+    assert np.abs(y[int(0.3 * sr):int(0.45 * sr)]).max() < 1e-6              # silencio entre clics
+    with pytest.raises(ValueError):                                           # sin tempo no hay cuenta
+        s.bpm, s.beats = None, []
+        s.export_mix([(voz, 1.0)], count_in=(1.0, 0.0))
+
+
+# --------------------------------------------------- edición en clips (mover, dividir, eliminar)
+def test_export_mix_with_moved_clips(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    _tone(tmp_path / "S - Voz.wav", 0.2)
+    _tone(tmp_path / "S - Bajo.wav", 0.1)
+    s = sessions.session_from_folder(tmp_path)
+    key = {t.label: t.key for t in s.tracks}
+    r = s.export_mix([(key["Voz"], 1.0, 0.0, [[0.5, 0.0, 1.0]]), (key["Bajo"], 1.0, 0.0, [[-0.25, 0.0, 1.0]])])
+    y, sr = sf.read(str(tmp_path / r["file"]), dtype="float32")
+    assert len(y) == int(1.5 * sr)                                   # la voz termina en 1,5 s
+    assert np.allclose(y[int(0.1 * sr)], 0.1, atol=1e-4)            # solo el bajo (adelantado, cortado)
+    assert np.allclose(y[int(0.6 * sr)], 0.3, atol=1e-4)            # ambos
+    assert np.allclose(y[int(1.0 * sr)], 0.2, atol=1e-4)            # el bajo ya terminó (0,75 s)
+    with pytest.raises(ValueError):
+        s.export_mix([(key["Voz"], 1.0, 0.0, [[999.0, 0.0, 1.0]])])
+    with pytest.raises(ValueError):
+        s.export_mix([(key["Voz"], 1.0, 0.0, [[0.0, 0.8, 0.2]])])    # fin antes del inicio
+
+
+def test_export_mix_with_split_and_deleted_clips(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    t = np.arange(2 * SR) / SR
+    y = (0.1 + 0.1 * (t >= 1.0)).astype(np.float32)                 # 0,1 el primer segundo, 0,2 el segundo
+    sf.write(str(tmp_path / "S - Voz.wav"), np.stack([y, y], 1), SR, subtype="FLOAT")
+    _tone(tmp_path / "S - Bajo.wav", 0.05, secs=3.0)
+    s = sessions.session_from_folder(tmp_path)
+    key = {t.label: t.key for t in s.tracks}
+    # Voz dividida en 1,0 s: el primer trozo se elimina y el segundo se corre +0,5 s. Bajo: sin clips (eliminado).
+    r = s.export_mix([(key["Voz"], 1.0, 0.0, [[0.5, 1.0, 2.0]]), (key["Bajo"], 1.0, 0.0, [])])
+    out, sr = sf.read(str(tmp_path / r["file"]), dtype="float32")
+    assert len(out) == int(2.5 * sr)
+    assert np.abs(out[: int(1.5 * sr) - 1]).max() < 1e-6             # silencio donde estaba el trozo eliminado
+    assert np.allclose(out[int(2.0 * sr)], 0.2, atol=1e-4)
+    # Dos trozos del mismo archivo: se pueden reordenar
+    r = s.export_mix([(key["Voz"], 1.0, 0.0, [[1.0, 0.0, 1.0], [-1.0, 1.0, 2.0]])])
+    out, _ = sf.read(str(tmp_path / r["file"]), dtype="float32")
+    assert np.allclose(out[int(0.5 * sr)], 0.2, atol=1e-4) and np.allclose(out[int(1.5 * sr)], 0.1, atol=1e-4)
+    with pytest.raises(ValueError):                                   # nada que exportar
+        s.export_mix([(key["Bajo"], 1.0, 0.0, [])])
+
+
+def test_clips_are_saved_and_reopened(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "PITCH_DIR", tmp_path / "pitch")
+    _clicks(tmp_path / "S - Voz.wav", 100, secs=4)
+    _clicks(tmp_path / "S - Batería.wav", 100, secs=4, freq=200)
+    (tmp_path / "stemforge.json").write_text(json.dumps({"stems": {}, "bpm": 100.0, "beats": [0.5, 1.1]}))
+    s = sessions.session_from_folder(tmp_path)
+    voz = [[0.12345, 0.0, 1.5], [0.2, 2.0, 4.0]]
+    assert s.set_clips({"vocals": voz, "drums": [[-0.02, 0, 4]]})["vocals"] == [[0.1235, 0.0, 1.5], [0.2, 2.0, 4.0]]
+    meta = json.loads((tmp_path / "stemforge.json").read_text())
+    assert meta["clips"] == {"S - Voz.wav": [[0.1235, 0.0, 1.5], [0.2, 2.0, 4.0]], "S - Batería.wav": [[-0.02, 0.0, 4.0]]}
+    again = {t.key: t.clips for t in sessions.session_from_folder(tmp_path).tracks}
+    assert again["vocals"] == [[0.1235, 0.0, 1.5], [0.2, 2.0, 4.0]] and again["metronome"] is None
+    assert sessions.session_from_folder(tmp_path).to_dict()["tracks"][0]["clips"] is not None
+    for bad in ({"no-existe": None}, {"vocals": [[0, 1, 1]]}, {"vocals": [[0, -1, 1]]}, {"vocals": "x"}):
+        with pytest.raises(ValueError):
+            s.set_clips(bad)
+    # La versión en otro tono conserva la edición
+    out = s.export_transposed(1)
+    sub = json.loads((Path(out["folder"]) / "stemforge.json").read_text())
+    assert sub["clips"] == {"S - Voz (+1).wav": [[0.1235, 0.0, 1.5], [0.2, 2.0, 4.0]], "S - Batería.wav": [[-0.02, 0.0, 4.0]]}
+    s.set_clips({"vocals": None, "drums": None})
+    assert json.loads((tmp_path / "stemforge.json").read_text())["clips"] == {}

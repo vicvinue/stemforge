@@ -30,12 +30,6 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,420px) 
 .left-scroll{flex:1;min-height:0;overflow-y:auto;padding:18px;overscroll-behavior:contain}
 .col-right{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
 .col-right>.card+.card{margin-top:20px}
-.open-card{display:flex;align-items:center;gap:14px;padding:14px 18px}
-.open-card svg{width:30px;height:30px;flex:none}
-.open-card .txt{flex:1;min-width:0}
-.open-card .txt b{display:block;font-size:14px}
-.open-card .txt small{color:var(--muted);font-size:12.3px}
-.open-card .btn:disabled{opacity:.5;cursor:default}
 .queue-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;
   margin:-18px -18px 0;padding:18px 18px 12px;background:var(--panel);border-radius:var(--radius) var(--radius) 0 0}
 /* Scrollbars morados. Sin scrollbar-width/scrollbar-color: si se definen, WebKit y Chromium ignoran ::-webkit-scrollbar */
@@ -46,7 +40,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,420px) 
 ::-webkit-scrollbar-corner{background:transparent}
 /* Pantallas angostas: una columna y scroll normal de la página */
 @media (max-width:900px){
-  body{overflow:auto;display:block}
+  body:not([data-view=mix]){overflow:auto;display:block}
   main{grid-template-columns:1fr;padding:16px}
   .col-left,.col-right{overflow:visible}
   .left-scroll{overflow:visible}
@@ -153,55 +147,125 @@ details.log summary{cursor:pointer;color:var(--muted);font-size:12px}
 details.log pre{white-space:pre-wrap;font:11.5px ui-monospace,Menlo,monospace;color:#aeb3c2;background:#111318;border-radius:8px;padding:8px;max-height:180px;overflow:auto;margin:6px 0 0}
 .warn{color:var(--warn);font-size:12.5px;margin-top:6px}
 .err{color:var(--err);font-size:12.5px;margin-top:6px}
-/* Mezclador */
-#mixer{display:none}
-#mixer.open{display:block}
-.mix-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
-.mix-head .title{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.transport{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.play{width:42px;height:42px;border-radius:50%;border:0;background:var(--accent);color:#fff;cursor:pointer;display:grid;place-items:center}
-.play svg{width:18px;height:18px}
-.time{font:12.5px ui-monospace,Menlo,monospace;color:var(--muted);min-width:96px}
-#seek{flex:1}
-input[type=range]{accent-color:var(--accent);cursor:pointer}
-.track{display:grid;grid-template-columns:120px 62px 1fr 90px;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
-.track .name{display:flex;align-items:center;gap:8px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ms{display:flex;gap:4px}
-.ms button{width:26px;height:24px;border-radius:6px;border:1px solid var(--line);background:#20232c;cursor:pointer;font-size:11px;font-weight:700;color:var(--muted)}
-.ms button.m.on{background:var(--err);color:#fff;border-color:var(--err)}
-.ms button.s.on{background:var(--warn);color:#201400;border-color:var(--warn)}
-.wave{position:relative;height:38px;cursor:pointer}
-.wave canvas{width:100%;height:100%;display:block}
-.wave .ph{position:absolute;top:0;bottom:0;width:1.5px;background:#fff;opacity:.85;pointer-events:none}
-.track input[type=range]{width:100%}
-.loading{color:var(--muted);font-size:12.5px;padding:10px 0}
-.mix-tools{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:0 0 10px;padding:8px 0 10px;border-top:1px solid var(--line)}
-.mix-tools:empty{display:none}
-.mix-tools .tool{display:flex;align-items:center;gap:7px}
-.mix-tools .tl{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-right:2px}
-.mix-tools .val{font-size:13.5px;min-width:56px}
-.mix-tools .val b{font-size:15px}
-.mix-tools .semi.on{color:var(--accent2);font-weight:600}
-.mix-tools .tool.tone{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
-.mix-tools .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
-/* Selector de tono compacto: [ − | +2 semitonos | + ] */
-.stepper{display:inline-flex;align-items:stretch;height:30px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);overflow:hidden}
+/* ---------------------------------------------------------------- Módulos: Separador | Mezclador */
+[hidden]{display:none !important}
+.tabs{display:inline-flex;gap:2px;padding:3px;margin-left:18px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.tabs button{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:13.5px;font-weight:500;transition:.12s}
+.tabs button:hover{color:var(--text)}
+.tabs button.on{background:var(--accent);color:#fff}
+.tabs button svg{width:15px;height:15px;flex:none}
+.tabs .tab-dot{width:7px;height:7px;border-radius:50%;background:var(--accent2)}
+.tabs button.on .tab-dot{background:#fff}
+#mixView{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 16px 12px}
+
+/* Sin sesión abierta */
+.daw-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:30px;
+  border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.daw-empty svg{width:46px;height:46px}
+.daw-empty h3{margin:0;font-size:18px}
+.daw-empty p{margin:0;color:var(--muted);max-width:460px}
+.recent{margin-top:14px;width:min(520px,100%);text-align:left}
+.recent h4{margin:0 0 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600}
+.recent .item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-top:6px}
+.recent .item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent .item small{color:var(--muted);font-size:12px}
+
+/* Sesión multipista */
+.daw{flex:1;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);overflow:hidden}
+.daw-bar{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.daw-title{display:flex;align-items:baseline;gap:8px;min-width:0;max-width:34%;flex:0 1 auto}
+.daw-title b{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;max-width:60%}
+.daw-title small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;min-width:0}
+.vsep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.transport{display:flex;align-items:center;gap:6px}
+.edit-tools{display:flex;align-items:center;gap:4px;padding:0 10px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.tbtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;min-width:34px;padding:0 9px;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px;font-weight:600;transition:.12s}
+.tbtn:hover:not(:disabled){border-color:#454a5a;background:#232733}
+.tbtn:disabled{opacity:.35;cursor:default}
+.tbtn svg{width:14px;height:14px;display:block;pointer-events:none}
+.tbtn.toggle.on{background:rgba(245,165,36,.16);border-color:rgba(245,165,36,.65);color:var(--warn)}
+.play{width:40px;height:40px;border-radius:50%;border:0;background:var(--accent);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.play svg{width:17px;height:17px}
+.play:disabled{opacity:.4;cursor:default}
+.lcd{display:flex;flex-direction:column;justify-content:center;min-width:164px;height:44px;padding:0 12px;border-radius:9px;background:#08090c;border:1px solid #23262f;
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.lcd .t{font-size:19px;line-height:1.1;color:#cdd3e0;letter-spacing:.5px}
+.lcd .t small{font-size:12px;color:var(--muted)}
+.lcd .sub{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:2px}
+.lcd .sub b{color:var(--accent2);font-weight:600}
+.lcd .sub .count{color:var(--warn);font-weight:700}
+.tone{display:flex;align-items:center;gap:8px}
+.tl{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:600}
+.stepper{display:inline-flex;align-items:stretch;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);overflow:hidden}
 /* WebKit (la ventana de la app en Mac) no centra el contenido del botón con grid ni con text-align: flex sí */
-.stepper .step{display:inline-flex;align-items:center;justify-content:center;width:32px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;transition:.12s}
+.stepper .step{display:inline-flex;align-items:center;justify-content:center;width:30px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;transition:.12s}
 .stepper .step:hover:not(:disabled){background:#2d3140;color:var(--accent2)}
 .stepper .step:disabled{opacity:.3;cursor:default}
 .stepper .step svg{display:block;pointer-events:none}
-.stepper .semi{display:inline-flex;align-items:center;justify-content:center;min-width:112px;padding:0 6px;font-size:13.5px;
-  border-left:1px solid var(--line);border-right:1px solid var(--line)}
-.mix-tools .saved{color:var(--accent2);font-size:12.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mix-tools .btn:disabled{opacity:.35;cursor:default}
-.mix-tools .muted{color:var(--muted);font-size:12.5px}
-.mix-tools .spin{animation:pulse 1s ease-in-out infinite alternate}
+.stepper .semi{display:inline-flex;align-items:center;justify-content:center;min-width:78px;padding:0 6px;font-size:13px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.stepper .semi.on{color:var(--accent2);font-weight:600}
+.daw-actions{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.daw .btn:disabled{opacity:.35;cursor:default;filter:none}
+
+/* Regla + pistas */
+.daw-grid{--head:244px;--sb:0px;position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:#111217}
+.ruler-row{flex:none;display:grid;grid-template-columns:var(--head) 1fr;grid-template-rows:100%;height:34px;overflow:hidden;border-bottom:1px solid var(--line);padding-right:var(--sb);background:#14161c}
+.corner{display:flex;align-items:center;gap:4px;padding:0 8px;border-right:1px solid var(--line)}
+.corner .tl{margin-right:auto}
+.corner button{height:24px;min-width:26px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--muted);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.corner button:hover:not(:disabled){color:var(--text);border-color:#454a5a}
+.corner button:disabled{opacity:.35;cursor:default}
+.ruler-wrap{position:relative;min-width:0;overflow:hidden}
+#ruler{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:text}
+.tracks-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.trow{display:grid;grid-template-columns:var(--head) 1fr;height:80px;border-bottom:1px solid #20232b}
+.thead{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:6px 10px 6px 9px;background:var(--panel);border-right:1px solid var(--line);
+  border-left:4px solid var(--c);min-width:0}
+.trow.off .thead{border-left-color:#3a3e4a}
+.tname{display:flex;align-items:center;gap:6px;min-width:0}
+.tname .num{font:11px ui-monospace,Menlo,monospace;color:var(--muted);min-width:14px}
+.tname .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px}
+.trow.off .tname .lbl{color:var(--muted)}
+.tname .dl{display:inline-flex;align-items:center;justify-content:center;color:var(--muted);padding:2px;border:0;background:transparent;border-radius:5px;cursor:pointer}
+.tname .dl:hover{color:var(--text);background:#2a2e38}
+.ms{display:flex;gap:3px;flex:none}
+.ms button{display:inline-flex;align-items:center;justify-content:center;width:23px;height:21px;padding:0;border-radius:5px;border:1px solid var(--line);background:#20232c;cursor:pointer;font-size:10.5px;font-weight:700;color:var(--muted)}
+.ms button.m.on{background:var(--err);color:#fff;border-color:var(--err)}
+.ms button.s.on{background:var(--warn);color:#201400;border-color:var(--warn)}
+.tctl{display:grid;grid-template-columns:26px 1fr 50px;align-items:center;gap:6px}
+.tctl .k{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.tctl input[type=range]{width:100%;height:14px;margin:0;accent-color:var(--c);cursor:pointer}
+.tctl .rd{font:11px ui-monospace,Menlo,monospace;color:#b9bfcc;text-align:right;white-space:nowrap}
+.trow.sel .thead{background:#1f2230;box-shadow:inset 0 0 0 1px rgba(124,92,255,.55)}
+.thead .tname{cursor:pointer}
+.offb{flex:none;font:10.5px ui-monospace,Menlo,monospace;color:var(--warn);background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.35);
+  border-radius:5px;padding:0 4px;cursor:pointer;line-height:17px}
+.offb:hover{background:rgba(245,165,36,.2)}
+.corner .snap.on{color:var(--accent2);border-color:rgba(34,211,166,.55);background:rgba(34,211,166,.1)}
+.corner .snap svg{width:13px;height:13px}
+.daw-status .delta{color:var(--warn);font-family:ui-monospace,Menlo,monospace}
+.lane.dragging{cursor:grabbing}
+.lane{position:relative;min-width:0;cursor:default;background:linear-gradient(180deg,rgba(255,255,255,.012),rgba(0,0,0,.08))}
+.lane canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.trow.metro .lane{background:#0f1014}
+.playhead{position:absolute;top:0;bottom:14px;width:1px;background:#fff;pointer-events:none;z-index:4;box-shadow:0 0 0 .5px rgba(0,0,0,.4)}
+.playhead:before{content:"";position:absolute;top:0;left:-5px;border:5.5px solid transparent;border-top:7px solid #fff}
+.hscroll-row{flex:none;display:grid;grid-template-columns:var(--head) 1fr;grid-template-rows:100%;height:14px;padding-right:var(--sb);border-top:1px solid var(--line);background:#14161c}
+.hscroll{position:relative;margin:3px 4px}
+.hscroll i{position:absolute;top:0;bottom:0;border-radius:6px;background:rgba(124,92,255,.5);cursor:grab}
+.hscroll i:hover{background:var(--accent)}
+.daw-status{flex:none;display:flex;align-items:center;gap:10px;min-height:34px;padding:5px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);background:var(--panel)}
+.daw-status .saved{color:var(--accent2)}
+.daw-status .spin{animation:pulse 1s ease-in-out infinite alternate}
+.daw-status .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.daw-status .keys{flex:none;white-space:nowrap}
+@media (max-width:1100px){ .daw-status .keys{display:none} }
+.daw-status kbd{font:11px ui-monospace,Menlo,monospace;padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:#b9bfcc}
 @keyframes pulse{from{opacity:.4}to{opacity:1}}
-.track.metro .name{color:#c9cdd8}
-.track .name .lbl{overflow:hidden;text-overflow:ellipsis}
-.track .name .dl{display:inline-flex;align-items:center;justify-content:center;color:var(--muted);padding:3px;border:0;background:transparent;border-radius:6px;margin-left:-2px;cursor:pointer}
-.track .name .dl:hover{color:var(--text);background:#2a2e38}
+.loading{color:var(--muted);font-size:12.5px;padding:16px}
+@media (max-width:900px){ #mixView{padding:10px} }
+#mixView{max-width:none;width:100%}
 footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 24px;
   border-top:1px solid var(--line);color:var(--muted);font-size:12px;background:var(--bg)}
 footer a{color:var(--text);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
@@ -233,11 +297,15 @@ footer label.auto input{accent-color:var(--accent);margin:0}
     <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#7c5cff"/><path d="M7 20v-8M11 23V9M15 19v-6M19 25V7M23 21v-10M27 17v-2" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
     StemForge
   </div>
+  <nav class="tabs" id="tabs">
+    <button data-view="sep" class="on" title="Separar canciones en pistas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h3M17 12h3M7 7v10M12 4v16M17 8v8"/></svg>Separador</button>
+    <button data-view="mix" title="Mezclador multipista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Mezclador<span class="tab-dot" id="mixDot" title="Hay una sesión abierta" hidden></span></button>
+  </nav>
   <div class="badges" id="badges"></div>
 </header>
 <div class="update-bar" id="updateBar" hidden></div>
 
-<main>
+<main id="sepView">
   <section class="card col-left">
    <div class="left-scroll">
     <div class="section">
@@ -306,12 +374,6 @@ footer label.auto input{accent-color:var(--accent);margin:0}
   </section>
 
   <section class="col-right">
-    <div class="card open-card">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#7c5cff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 11v5M13 10v6M16 12v3"/></svg>
-      <div class="txt"><b>Abrir pistas ya extraídas</b><small>Carga en el mezclador una carpeta de una sesión anterior: todas sus pistas, con BPM, metrónomo y cambio de tono.</small></div>
-      <button class="btn small primary" id="openFolder">Abrir carpeta…</button>
-    </div>
-
     <div class="card">
       <div class="queue-head">
         <h2 style="margin:0">Cola de trabajos</h2>
@@ -320,22 +382,68 @@ footer label.auto input{accent-color:var(--accent);margin:0}
       <div id="jobs"><div class="empty">Aún no hay trabajos. Prepara canciones a la izquierda y pulsa «Agregar a la cola y separar».</div></div>
     </div>
 
-    <div class="card" id="mixer">
-      <div class="mix-head">
-        <div class="title" id="mixTitle">Mezclador</div>
-        <button class="btn small" id="mixReveal" title="Abrir la carpeta de estas pistas">Carpeta</button>
-        <button class="btn small" id="mixReset">Restablecer</button>
-        <button class="btn small" id="mixClose">Cerrar</button>
-      </div>
-      <div class="transport">
-        <button class="play" id="playBtn" title="Reproducir (espacio)"></button>
-        <span class="time" id="time">0:00 / 0:00</span>
-        <input type="range" id="seek" min="0" max="1000" value="0">
-      </div>
-      <div class="mix-tools" id="mixTools"></div>
-      <div id="tracks"></div>
-    </div>
   </section>
+</main>
+<main id="mixView" hidden>
+  <div class="daw-empty" id="dawEmpty">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#7c5cff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+    <h3>Mezclador</h3>
+    <p>Abre las pistas de una canción para escucharlas juntas, ajustar el volumen y el paneo de cada una, practicar con
+      metrónomo y cuenta previa, cambiar el tono y exportar la mezcla.</p>
+    <button class="btn primary" id="openFolder">Abrir carpeta con pistas…</button>
+    <div class="recent" id="recentJobs"></div>
+  </div>
+
+  <div class="daw" id="daw" hidden>
+    <div class="daw-bar">
+      <div class="transport">
+        <button class="tbtn" id="toStartBtn" title="Ir al inicio (Inicio)"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2.5h2v11H3zM14 2.8v10.4L6 8z"/></svg></button>
+        <button class="tbtn" id="stopBtn" title="Detener · si ya está detenido, vuelve al inicio"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.2"/></svg></button>
+        <button class="play" id="playBtn" title="Reproducir / pausa (espacio)"></button>
+        <button class="tbtn toggle" id="countBtn" title="Cuenta previa: 2 compases (8 clics) al tempo de la canción antes de empezar a sonar">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5.6 1.8h4.8L13.6 14H2.4z"/><path d="M8 11.2 11.6 4" stroke-linecap="round"/></svg>Cuenta 2</button>
+      </div>
+      <div class="edit-tools">
+        <button class="tbtn" id="undoBtn" title="Deshacer (⌘/Ctrl+Z)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3 2.5 6l3 3"/><path d="M2.5 6h7a4 4 0 0 1 0 8H7"/></svg></button>
+        <button class="tbtn" id="redoBtn" title="Rehacer (⇧⌘/Ctrl+Z)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3l3 3-3 3"/><path d="M13.5 6h-7a4 4 0 0 0 0 8H9"/></svg></button>
+        <button class="tbtn" id="splitBtn" title="Dividir en el cursor (⌘/Ctrl+K): los clips seleccionados o, si no hay, todas las pistas"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="4" cy="4.5" r="2"/><circle cx="4" cy="11.5" r="2"/><path d="M5.7 5.6 14 12M5.7 10.4 14 4"/></svg></button>
+        <button class="tbtn" id="deleteBtn" title="Eliminar los clips seleccionados (Supr / ⌫)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/></svg></button>
+      </div>
+      <div class="lcd" title="Posición · compás.pulso · tempo">
+        <div class="t"><span id="lcdTime">0:00.000</span> <small id="lcdTotal">/ 0:00</small></div>
+        <div class="sub"><span id="lcdBar">Compás —</span><span id="lcdBpm">— BPM</span></div>
+      </div>
+      <div class="tone" id="toneBox" title="Cambia el tono sin cambiar la velocidad (máx. ±5). La batería y el metrónomo no se transponen."></div>
+      <div class="daw-actions">
+        <button class="btn small primary" id="mixExport">Exportar mezcla</button>
+        <button class="tbtn" id="mixReset" title="Restablecer la mezcla: volumen 0 dB, paneo al centro, sin silencios ni solos y tono original (la edición de los clips no cambia)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4"/><path d="M2.5 2.5v3h3"/></svg></button>
+        <span class="vsep"></span>
+        <button class="tbtn" id="mixReveal" title="Mostrar la carpeta de estas pistas"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M1.75 4.25c0-.69.56-1.25 1.25-1.25h3l1.5 1.5H13c.69 0 1.25.56 1.25 1.25v6.5c0 .69-.56 1.25-1.25 1.25H3c-.69 0-1.25-.56-1.25-1.25z"/></svg></button>
+        <button class="tbtn" id="mixOpen" title="Abrir otra carpeta con pistas"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 12V4.25c0-.69.56-1.25 1.25-1.25h3l1.5 1.5H12c.69 0 1.25.56 1.25 1.25V7"/><path d="M1.75 12 4 7.5h10.5L12.25 12z"/></svg></button>
+        <button class="tbtn" id="mixClose" title="Cerrar la sesión"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+      </div>
+    </div>
+    <div class="daw-grid" id="dawGrid">
+      <div class="ruler-row">
+        <div class="corner">
+          <button class="snap" id="snapBtn" title="Imán: al arrastrar pistas, el punto que agarras se pega al pulso, al compás o a la semicorchea más cercana (⌥/Alt para mover libre)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3.5 2.5v5a4.5 4.5 0 0 0 9 0v-5M3.5 5h3M9.5 5h3M6.5 2.5v5a1.5 1.5 0 0 0 3 0v-5"/></svg></button>
+          <span class="tl">Zoom</span>
+          <button data-zoom="out" title="Alejar (⌘/Ctrl + rueda)">−</button>
+          <button data-zoom="fit" title="Ver la canción completa">Todo</button>
+          <button data-zoom="in" title="Acercar (⌘/Ctrl + rueda)">+</button>
+        </div>
+        <div class="ruler-wrap"><canvas id="ruler" title="Haz clic o arrastra para mover el cursor"></canvas></div>
+      </div>
+      <div class="tracks-scroll" id="tracksScroll"></div>
+      <div class="hscroll-row"><div></div><div class="hscroll" id="hscroll"><i id="hthumb"></i></div></div>
+      <div class="playhead" id="playhead"></div>
+    </div>
+    <div class="daw-status">
+      <span class="daw-title"><b id="mixTitle">Mezclador</b><small id="mixPath"></small></span>
+      <span id="mixStatus" class="grow"></span>
+      <span class="keys"><kbd>espacio</kbd> reproducir · arrastra clips para calzarlos · <kbd>⌘/Ctrl</kbd>+clic varias · <kbd>⌘K</kbd> dividir · <kbd>⌫</kbd> eliminar · <kbd>⌘Z</kbd> deshacer · <kbd>⌘</kbd>+rueda zoom</span>
+    </div>
+  </div>
 </main>
 <footer>
   <span class="upd">
@@ -507,7 +615,7 @@ function renderUpdate(u) {
   let msg = "", actions = "";
   if (u.state === "available") {
     const how = { app: `actualización pequeña · ${fmtDownload(u.size)}`, full: `instalador completo · ${fmtDownload(u.size)}`,
-                  git: "se actualizará con git pull", manual: "descárgala desde GitHub" }[u.method] || "";
+                  git: "se actualizará con git pull", manual: "nuevo instalador · descárgalo por torrent desde Novedades" }[u.method] || "";
     msg = `<b>StemForge ${esc(u.latest)}</b> disponible <small>${how}</small>`;
     actions = notes + (u.method === "manual" ? "" : `<button class="btn small primary" data-upd="download">Actualizar</button>`);
   } else if (u.state === "downloading") {
@@ -627,6 +735,7 @@ async function refreshJobs() {
 }
 const STATUS_TXT = { queued: "En cola", running: "Procesando", done: "Listo", error: "Error", cancelled: "Cancelado" };
 function renderJobs() {
+  if (!mixer.session) renderMixEmpty();          // las canciones listas aparecen también en el mezclador
   const el = $("#jobs");
   if (!jobs.length) { el.innerHTML = '<div class="empty">Aún no hay trabajos. Prepara canciones a la izquierda y pulsa «Agregar a la cola y separar».</div>'; return; }
   const openDetails = new Set([...el.querySelectorAll("details[open]")].map(d => d.dataset.id));
@@ -647,7 +756,7 @@ function renderJobs() {
       ${j.warnings.map(w => `<div class="warn">⚠️ ${esc(w)}</div>`).join("")}
       ${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}
       <div class="actions">
-        ${j.status === "done" ? `<button class="btn small primary" data-act="mix" data-id="${j.id}">▶ Escuchar / Mezclar</button>
+        ${j.status === "done" ? `<button class="btn small primary" data-act="mix" data-id="${j.id}">▶ Abrir en el mezclador</button>
           <button class="btn small" data-act="reveal" data-id="${j.id}">${state.system === "Darwin" ? "Abrir en Finder" : state.system === "Windows" ? "Abrir en el Explorador" : "Abrir carpeta"}</button>
           <a class="btn small" href="/api/jobs/${j.id}/zip?token=${TOKEN}" download>Descargar ZIP</a>` : ""}
         ${live ? `<button class="btn small danger" data-act="cancel" data-id="${j.id}">Cancelar</button>` : `<button class="btn small danger" data-act="remove" data-id="${j.id}">Quitar</button>`}
@@ -670,15 +779,40 @@ $("#clearDone").onclick = async () => {
   refreshJobs();
 };
 
-// ------------------------------------------------------------------ mezclador (Web Audio, sincronía exacta)
+// ------------------------------------------------------------------ módulos: Separador | Mezclador
+function showView(v) {
+  document.body.dataset.view = v;
+  $("#sepView").hidden = v !== "sep";
+  $("#mixView").hidden = v !== "mix";
+  document.querySelectorAll(".tabs [data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  if (v === "mix") { renderMixEmpty(); requestAnimationFrame(() => { measureGrid(); drawAll(); }); }
+}
+$("#tabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) showView(b.dataset.view); };
+const mixVisible = () => !$("#mixView").hidden;
+
+// Sin sesión: abrir una carpeta o una canción separada en esta sesión
+function renderMixEmpty() {
+  const done = jobs.filter(j => j.status === "done").slice().reverse();
+  $("#recentJobs").innerHTML = done.length ? `<h4>Separadas en esta sesión</h4>` + done.map(j => `
+    <div class="item"><span title="${esc(j.filename)}">${esc(j.filename)}</span><small>${j.stems.length} pistas${j.bpm ? " · " + Math.round(j.bpm) + " BPM" : ""}</small>
+      <button class="btn small" data-open-job="${j.id}">Abrir</button></div>`).join("") : "";
+}
+$("#recentJobs").onclick = e => { const b = e.target.closest("[data-open-job]"); if (b) openJobMixer(jobs.find(j => j.id === b.dataset.openJob)); };
+
+// ------------------------------------------------------------------ mezclador multipista (Web Audio, sincronía exacta)
 // Una «sesión» son las pistas de un trabajo terminado o de una carpeta abierta (una a la vez).
-const mixer = { ctx: null, session: null, jobId: null, tracks: [], playing: false, startAt: 0, offset: 0, duration: 0, raf: 0,
-                loadToken: 0, semitones: 0, pitchToken: 0, pitchTimer: 0, bpm: null, tempoState: "done", tempoTimer: 0,
-                adding: new Set(), saving: false, saved: null };
-const MAX_SEMI = 5, METRO_KEY = "metronome";
+// Cada pista: fuente → ganancia (volumen) → paneo (StereoPanner, igual que al exportar) → salida.
+const mixer = { ctx: null, session: null, jobId: null, tracks: [], playing: false, startAt: 0, offset: 0, playFrom: 0, duration: 0, raf: 0,
+                loadToken: 0, semitones: 0, pitchToken: 0, pitchTimer: 0, bpm: null, beats: [], tempoState: "done", tempoTimer: 0,
+                adding: new Set(), saving: false, saved: null, exporting: false, exported: null, pitchLoading: false,
+                countIn: localStorage.getItem("sf.countIn") !== "0", counting: null, countNodes: [], countPlan: null,
+                clickBus: null, songDuration: 0, snap: localStorage.getItem("sf.snap") !== "0", drag: null, layoutTimer: 0,
+                undo: [], redo: [], lastNudge: 0,
+                view: { zoom: 1, start: 0 } };
+const MAX_SEMI = 5, METRO_KEY = "metronome", COUNT_CLICKS = 8, PEAK_RATE = 200, DB_MIN = -40, DB_MAX = 3.5, METRO_DB = -2;
 const DRUM_PARTS = ["kick", "snare", "toms", "hihat", "ride", "crash"], INSTR = ["drums", "bass", "guitar", "piano", "other", ...DRUM_PARTS];
 const EXTRA_COLORS = ["#ff9f6b", "#6bd4ff", "#c38bff", "#7be08a", "#ffd36b", "#ff7bc8", "#6b8cff", "#b5e06b"];
-const ICON_FOLDER = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.75 4.25c0-.69.56-1.25 1.25-1.25h3l1.5 1.5H13c.69 0 1.25.56 1.25 1.25v6.5c0 .69-.56 1.25-1.25 1.25H3c-.69 0-1.25-.56-1.25-1.25z"/></svg>';
+const ICON_FOLDER = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.75 4.25c0-.69.56-1.25 1.25-1.25h3l1.5 1.5H13c.69 0 1.25.56 1.25 1.25v6.5c0 .69-.56 1.25-1.25 1.25H3c-.69 0-1.25-.56-1.25-1.25z"/></svg>';
 function audioCtx() { if (!mixer.ctx) mixer.ctx = new (window.AudioContext || window.webkitAudioContext)(); return mixer.ctx; }
 function trackColor(key) {
   const base = key.startsWith("x-") ? "" : key.split("-")[0];
@@ -696,58 +830,122 @@ function defaultMuted(k, keys) {
   if (DRUM_PARTS.includes(b)) return bases.includes("drums");
   return false;
 }
+// Volumen en dB (como un fader): -40 dB = silencio, máx. +3,5 dB (150 %)
+const fromDb = db => db <= DB_MIN ? 0 : Math.pow(10, db / 20);
+const toDb = g => g <= 0 ? DB_MIN : Math.max(DB_MIN, Math.min(DB_MAX, 20 * Math.log10(g)));
+const defaultVolume = k => baseKey(k) === METRO_KEY ? fromDb(METRO_DB) : 1;
+function fmtDb(g) { if (g <= 0) return "−∞"; const d = 20 * Math.log10(g), r = Math.round(d * 10) / 10; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1) + " dB"; }
+function fmtPan(p) { const v = Math.round(p * 100); return v === 0 ? "C" : (v < 0 ? "L " : "R ") + Math.abs(v); }
+function fmtLcd(s) {
+  const neg = s < -0.0005; s = Math.abs(s); const m = Math.floor(s / 60), r = s - m * 60;
+  return `${neg ? "−" : ""}${m}:${String(Math.floor(r)).padStart(2, "0")}.${String(Math.floor((r % 1) * 1000)).padStart(3, "0")}`;
+}
+// Línea de tiempo: con «Cuenta 2» empieza con 2 compases de clics (los calcula el servidor, igual que al
+// exportar) y la canción entra `preroll` segundos después. Las posiciones internas son de la línea de tiempo;
+// el display y la regla muestran el tiempo de la canción (negativo durante la cuenta).
+const timeline = () => mixer.countIn && mixer.countPlan ? mixer.countPlan : null;
+const pre = () => timeline()?.preroll || 0;
+const metroTrack = () => mixer.tracks.find(t => baseKey(t.key) === METRO_KEY);
+const countVolume = () => { const m = metroTrack(); return m ? Math.max(m.volume, 0.1) : fromDb(METRO_DB); };   // suena aunque el metrónomo esté en silencio
+const countPan = () => metroTrack()?.pan || 0;
+function countEnd() { const tl = timeline(); return tl ? tl.clicks[tl.clicks.length - 1] + tl.period : 0; }
+// Cambia la cuenta o el tempo sin perder el punto de la canción en que estaba el cursor
+function retime(fn) {
+  const was = mixer.playing, T = position(), song = T - pre(), atStart = T <= 0.001;
+  if (was) stopPlayback();
+  fn();
+  mixer.duration = mixer.songDuration ? mixer.songDuration + pre() : 0;
+  mixer.offset = atStart ? 0 : Math.max(0, Math.min(mixer.duration, song + pre()));
+  clampView();
+  if (was) startPlayback(mixer.offset);
+  drawAll(); updateTime(); renderMixTools();
+}
+
 const trackUrl = (key, semi) => `/api/sessions/${mixer.session.id}/tracks/${encodeURIComponent(key)}?semitones=${semi}`;
 async function fetchBuffer(key, semi) { const res = await api(trackUrl(key, semi)); return audioCtx().decodeAudioData(await res.arrayBuffer()); }
 function makeTrack(s, buf, keys) {
-  const gain = audioCtx().createGain(); gain.connect(audioCtx().destination);
-  return { ...s, buffer: buf, original: buf, gain, volume: baseKey(s.key) === METRO_KEY ? 0.8 : 1, mute: defaultMuted(s.key, keys),
-           solo: false, src: null, peaks: peaks(buf, 600) };
+  const ctx = audioCtx(), gain = ctx.createGain();
+  let panner = null;
+  if (ctx.createStereoPanner) {
+    panner = ctx.createStereoPanner();
+    panner.channelCountMode = "explicit"; panner.channelCount = 2;     // mono → L=R antes de panear (como al exportar)
+    gain.connect(panner); panner.connect(ctx.destination);
+  } else gain.connect(ctx.destination);
+  return { ...s, buffer: buf, original: buf, gain, panner, volume: defaultVolume(s.key), pan: 0, mute: defaultMuted(s.key, keys),
+           solo: false, srcs: [], peaks: peaks(buf), clips: clipsFrom(s.clips, buf.duration) };
+}
+// Clips: cada uno suena desde `in` hasta `out` (segundos del archivo), corrido `offset` en la línea de tiempo
+// (en el tiempo de la canción, el clip ocupa de offset+in a offset+out). Así los dos trozos de un corte siguen
+// en su sitio, y moverlos solo cambia su offset. El servidor exporta con la misma definición.
+function clipsFrom(list, dur) {
+  return (list || [[0, 0, dur]]).map(([offset, a, b]) => ({ offset, in: a, out: Math.min(b, dur), sel: false })).filter(c => c.out > c.in);
+}
+const fullClip = t => ({ offset: 0, in: 0, out: t.original.duration, sel: false });
+const r4 = x => Math.round(x * 10000) / 10000;
+function isDefaultLayout(t) { const c = t.clips[0]; return t.clips.length === 1 && !c.offset && !c.in && Math.abs(c.out - t.original.duration) < 1e-3; }
+const clipData = t => isDefaultLayout(t) ? null : t.clips.map(c => [r4(c.offset), r4(c.in), r4(c.out)]);
+const allClips = () => mixer.tracks.flatMap(t => t.clips.map(c => [t, c]));
+const selectedClips = () => allClips().filter(([, c]) => c.sel);
+// Largo de la canción según los clips (la línea de tiempo suma la cuenta previa)
+function songLength() {
+  const ends = mixer.tracks.flatMap(t => t.clips.map(c => c.offset + c.out));
+  return ends.length ? Math.max(0, ...ends) : Math.max(0, ...mixer.tracks.map(t => t.original.duration));
+}
+function relayout() {
+  mixer.songDuration = songLength(); mixer.duration = mixer.songDuration + pre(); clampView();
 }
 
 async function openSession(session, jobId = null) {
   stopPlayback(); clearTimeout(mixer.tempoTimer); clearTimeout(mixer.pitchTimer);
-  Object.assign(mixer, { session, jobId, tracks: [], offset: 0, duration: 0, semitones: 0, bpm: session.bpm,
-                         tempoState: session.tempo_state, saving: false, saved: null, pitchLoading: false });
+  Object.assign(mixer, { session, jobId, tracks: [], offset: 0, playFrom: 0, duration: 0, semitones: 0, bpm: session.bpm, beats: session.beats || [],
+                         tempoState: session.tempo_state, saving: false, saved: null, pitchLoading: false,
+                         exporting: false, exported: null, view: { zoom: 1, start: 0 },
+                         countPlan: session.count_in || null, songDuration: 0, undo: [], redo: [], drag: null });
   mixer.adding.clear(); mixer.pitchToken++;
   const token = ++mixer.loadToken;
-  $("#mixer").classList.add("open"); $("#mixTitle").textContent = session.title; $("#mixTitle").title = session.folder;
-  $("#tracks").innerHTML = `<div class="loading">Cargando ${session.tracks.length} pista(s)…</div>`;
-  renderMixTools();
-  $("#mixer").scrollIntoView({ behavior: "smooth", block: "start" });
+  showView("mix");
+  $("#dawEmpty").hidden = true; $("#daw").hidden = false; $("#mixDot").hidden = false;
+  $("#mixTitle").textContent = session.title; $("#mixTitle").title = session.title;
+  $("#mixPath").textContent = session.folder; $("#mixPath").title = session.folder;
+  $("#tracksScroll").innerHTML = `<div class="loading" style="padding:16px">Cargando ${session.tracks.length} pista(s)…</div>`;
+  renderMixTools(); drawAll();
   if (session.skipped?.length) toast(`Se cargan ${session.tracks.length} pistas; ${session.skipped.length} quedaron fuera (máximo alcanzado)`);
   const keys = session.tracks.map(t => t.key);
   try {
     const loaded = await Promise.all(session.tracks.map(async s => makeTrack(s, await fetchBuffer(s.key, 0), keys)));
     if (token !== mixer.loadToken) return;
     mixer.tracks = loaded;
-    mixer.duration = Math.max(...loaded.map(t => t.buffer.duration));
+    relayout();
     renderTracks(); applyGains(); updateTime();
     pollTempo(token);
-  } catch (e) { if (token === mixer.loadToken) $("#tracks").innerHTML = `<div class="err">No se pudo cargar el audio: ${esc(e.message)}</div>`; }
+  } catch (e) { if (token === mixer.loadToken) $("#tracksScroll").innerHTML = `<div class="err" style="padding:16px">No se pudo cargar el audio: ${esc(e.message)}</div>`; }
 }
 async function openJobMixer(job) {
+  if (!job) return;
   try { openSession(await api(`/api/jobs/${job.id}/session`, { method: "POST" }), job.id); }
   catch (e) { toast("Error: " + e.message); }
 }
-async function openFolder() {
-  const btn = $("#openFolder"); btn.disabled = true;
+async function openFolder(e) {
+  const btn = e?.currentTarget; if (btn) btn.disabled = true;
   try {
     const s = await api("/api/sessions/open-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     if (!s.cancelled) openSession(s);
-  } catch (e) { toast("Error: " + e.message); }
-  finally { btn.disabled = false; }
+  } catch (err) { toast("Error: " + err.message); }
+  finally { if (btn) btn.disabled = false; }
 }
 $("#openFolder").onclick = openFolder;
+$("#mixOpen").onclick = openFolder;
 function closeMixer() {
   stopPlayback(); mixer.loadToken++; mixer.pitchToken++; clearTimeout(mixer.tempoTimer); clearTimeout(mixer.pitchTimer);
-  mixer.tracks = []; mixer.jobId = null; mixer.session = null; $("#mixer").classList.remove("open");
+  mixer.tracks = []; mixer.jobId = null; mixer.session = null;
+  $("#daw").hidden = true; $("#dawEmpty").hidden = false; $("#mixDot").hidden = true; renderMixEmpty();
 }
 $("#mixClose").onclick = closeMixer;
 $("#mixReveal").onclick = () => mixer.session && api(`/api/sessions/${mixer.session.id}/reveal`, { method: "POST" }).catch(e => toast(e.message));
 $("#mixReset").onclick = () => {
   const keys = mixer.tracks.map(t => t.key);
-  mixer.tracks.forEach(t => { t.volume = baseKey(t.key) === METRO_KEY ? 0.8 : 1; t.solo = false; t.mute = defaultMuted(t.key, keys); });
-  renderTracks(); applyGains();
+  mixer.tracks.forEach(t => { t.volume = defaultVolume(t.key); t.pan = 0; t.solo = false; t.mute = defaultMuted(t.key, keys); });
+  mixer.exported = null; renderTracks(); applyGains();
   if (mixer.semitones !== 0) setSemitones(0);
 };
 
@@ -757,7 +955,10 @@ async function pollTempo(token) {
   let t;
   try { t = await api(`/api/sessions/${mixer.session.id}/tempo`); } catch { return; }
   if (token !== mixer.loadToken) return;
-  mixer.bpm = t.bpm; mixer.tempoState = t.state; renderMixTools();
+  mixer.bpm = t.bpm; mixer.beats = t.beats || []; mixer.tempoState = t.state;
+  const plan = t.count_in || null;
+  if (JSON.stringify(plan) !== JSON.stringify(mixer.countPlan)) retime(() => { mixer.countPlan = plan; });
+  else { renderMixTools(); drawAll(); updateTime(); }
   if (t.metronome) addTrack(t.metronome, token);
   if (t.state === "pending" || t.state === "running") mixer.tempoTimer = setTimeout(() => pollTempo(token), 1500);
 }
@@ -769,16 +970,66 @@ async function addTrack(s, token) {
     const buf = await fetchBuffer(s.key, 0);
     if (token !== mixer.loadToken || mixer.tracks.some(t => t.key === s.key)) return;
     const track = makeTrack(s, buf, [...mixer.tracks.map(t => t.key), s.key]);
-    replaceBuffers(() => mixer.tracks.push(track));
+    replaceBuffers(() => { mixer.tracks.push(track); relayout(); });
     renderTracks(); applyGains();
   } catch {} finally { mixer.adding.delete(s.key); }
 }
+// Periodo del pulso cerca de `at` (sigue los cambios de tempo de la canción)
+function beatPeriod(at = null) {
+  const b = mixer.beats;
+  if (b.length > 4) {
+    if (at === null) return (b[b.length - 1] - b[0]) / (b.length - 1);
+    let i = b.findIndex(x => x >= at); if (i < 0) i = b.length - 1;
+    const a = Math.max(0, Math.min(i, b.length - 5));
+    return (b[a + 4] - b[a]) / 4;
+  }
+  return mixer.bpm ? 60 / mixer.bpm : 0;
+}
+function barBeat(t) {
+  const b = mixer.beats; if (!b.length) return null;
+  if (t < b[0] - 0.03) return null;
+  let lo = 0, hi = b.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (b[mid] <= t + 0.01) lo = mid; else hi = mid - 1; }
+  return `${Math.floor(lo / 4) + 1}.${lo % 4 + 1}`;
+}
+
+// ---- cuenta previa: 8 clics (2 compases de 4) antes de que empiece a sonar
+// El 9.º pulso cae en el primer pulso de la canción a partir de la posición (antes del primer pulso detectado
+// se extiende la rejilla hacia atrás), así que la entrada queda a tempo, también si se empieza a mitad de canción.
+const clickBufs = {};
+function clickBuffer(accent) {
+  const ctx = audioCtx(), id = accent ? "a" : "n";
+  if (clickBufs[id]?.sampleRate === ctx.sampleRate) return clickBufs[id];
+  const sr = ctx.sampleRate, n = Math.round(0.04 * sr), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  const f = accent ? 2349 : 1760;                 // el primer clic de cada compás, más agudo
+  for (let i = 0; i < n; i++) { const t = i / sr; d[i] = 0.55 * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / 0.007); }
+  return (clickBufs[id] = buf);
+}
+function countInPlan(at) {
+  const per = beatPeriod(at); if (!per) return null;
+  const b = mixer.beats; let next = at;
+  if (b.length) {
+    if (at < b[0]) next = b[0] - Math.floor((b[0] - at) / per + 1e-6) * per;
+    else { const i = b.findIndex(x => x >= at - 0.01); if (i >= 0) next = b[i]; }
+  }
+  return { per, lead: Math.max(0, Math.min(per, next - at)) };
+}
+function updateCountBtn() {
+  const b = $("#countBtn"), ok = !!(mixer.bpm || mixer.beats.length);
+  b.classList.toggle("on", mixer.countIn && ok); b.disabled = !ok;
+  b.title = ok ? `Cuenta previa ${mixer.countIn ? "activada" : "desactivada"}: 2 compases (8 clics) al tempo de la canción al comienzo; también se incluye al exportar la mezcla`
+               : "Cuenta previa: disponible cuando se conozca el tempo";
+}
+$("#countBtn").onclick = () => {
+  retime(() => { mixer.countIn = !mixer.countIn; mixer.exported = null; });
+  localStorage.setItem("sf.countIn", mixer.countIn ? "1" : "0"); updateCountBtn();
+};
 
 // ---- transposición (las pistas con tono; batería y metrónomo no cambian, ni el tempo)
 function setSemitones(n) {
   n = Math.max(-MAX_SEMI, Math.min(MAX_SEMI, n));
   if (n === mixer.semitones && !mixer.pitchLoading) return;
-  mixer.semitones = n; mixer.saved = null; renderMixTools();
+  mixer.semitones = n; mixer.saved = null; mixer.exported = null; renderMixTools();
   clearTimeout(mixer.pitchTimer);
   mixer.pitchTimer = setTimeout(() => loadPitch(n), 350);    // si se pulsa varias veces seguidas, se procesa una sola
 }
@@ -809,7 +1060,24 @@ async function saveVersion() {
   } catch (e) { toast("No se pudo guardar: " + e.message); }
   finally { if (session === mixer.session) { mixer.saving = false; renderMixTools(); } }
 }
-// Cambia buffers sin perder la posición (si estaba sonando, sigue desde el mismo punto)
+// Exporta la mezcla tal como suena: solo las pistas audibles, con su volumen y paneo, en el tono elegido
+async function exportMix() {
+  const session = mixer.session;
+  if (!session || mixer.exporting || mixer.pitchLoading) return;
+  const tracks = mixer.tracks.filter(t => audible(t) && t.volume > 0).filter(t => t.clips.length).map(t => ({ key: t.key, volume: t.volume, pan: t.pan, clips: clipData(t) }));
+  if (!tracks.length) { toast("No hay ninguna pista sonando: activa al menos una para exportar la mezcla"); return; }
+  mixer.exporting = true; mixer.exported = null; renderMixTools();
+  try {
+    const r = await api(`/api/sessions/${session.id}/mix`, { method: "POST", headers: { "Content-Type": "application/json" },
+                                                           body: JSON.stringify({ tracks, semitones: mixer.semitones,
+                                                                                  count_in: timeline() ? { volume: countVolume(), pan: countPan() } : null }) });
+    if (session === mixer.session) mixer.exported = r;
+    toast(`Mezcla guardada: «${r.file}»` + (r.gain_db < 0 ? ` (volumen bajado ${Math.abs(r.gain_db).toFixed(1)} dB para que no sature)` : ""));
+  } catch (e) { toast("No se pudo exportar la mezcla: " + e.message); }
+  finally { if (session === mixer.session) { mixer.exporting = false; renderMixTools(); } }
+}
+$("#mixExport").onclick = exportMix;
+// Cambia buffers sin perder la posición (si estaba sonando, sigue desde el mismo punto, sin cuenta previa)
 function replaceBuffers(fn) {
   const was = mixer.playing, at = position();
   if (was) stopPlayback();
@@ -817,109 +1085,565 @@ function replaceBuffers(fn) {
   mixer.offset = at;
   if (was) startPlayback(at);
 }
+function mixChanged() { if (mixer.exported) { mixer.exported = null; renderMixTools(); } }
+
+// Barra superior (tono, exportar) y línea de estado
 function renderMixTools() {
-  const el = $("#mixTools"); if (!mixer.session) { el.innerHTML = ""; return; }
-  const st = mixer.tempoState, bpm = mixer.bpm ? Math.round(mixer.bpm) : null;
-  const bpmTxt = bpm ? `<b>${bpm}</b> BPM` : (st === "pending" || st === "running") ? '<span class="muted">calculando…</span>' : '<span class="muted">sin pulso claro</span>';
+  if (!mixer.session) return;
   const semi = mixer.semitones, pitched = mixer.tracks.some(t => t.pitched) || !mixer.tracks.length;
-  const semiTxt = semi === 0 ? "Original" : `${semi > 0 ? "+" : "−"}${Math.abs(semi)} semitono${Math.abs(semi) > 1 ? "s" : ""}`;
+  const semiTxt = semi === 0 ? "Tono 0" : `Tono ${semi > 0 ? "+" : "−"}${Math.abs(semi)}`;
   const busy = mixer.pitchLoading || mixer.saving;
-  let save = "";
-  if (mixer.saved) save = `<span class="saved" title="${esc(mixer.saved.folder)}">✓ Guardado en «${esc(mixer.saved.name)}»</span><button class="btn small" data-tool="open-saved">Abrir</button><span class="sep"></span>`;
-  else if (semi) save = `<button class="btn small primary" data-tool="save" ${busy ? "disabled" : ""} title="Guarda todas las pistas con este tono en una carpeta nueva dentro del proyecto">${mixer.saving ? "Guardando…" : "Guardar versión en este tono"}</button><span class="sep"></span>`;
-  el.innerHTML = `
-    <div class="tool" title="Tempo detectado de la canción. El cambio de tono no lo modifica.">
-      <span class="tl">Tempo</span><span class="val">${bpmTxt}</span>
+  $("#toneBox").innerHTML = `
+    <div class="stepper">
+      <button class="step" data-tool="down" ${pitched && semi > -MAX_SEMI ? "" : "disabled"} title="Bajar un semitono">${ICON_MINUS}</button>
+      <span class="semi ${semi ? "on" : ""}">${semiTxt}</span>
+      <button class="step" data-tool="up" ${pitched && semi < MAX_SEMI ? "" : "disabled"} title="Subir un semitono">${ICON_PLUS}</button>
     </div>
-    <div class="tool tone" title="Cambia el tono sin cambiar la velocidad (máx. ±${MAX_SEMI}). La batería y el metrónomo no se transponen.">
-      ${mixer.pitchLoading ? '<span class="muted spin">transponiendo…</span>' : ""}
-      ${save}
-      <span class="tl">Tono</span>
-      <div class="stepper">
-        <button class="step" data-tool="down" ${pitched && semi > -MAX_SEMI ? "" : "disabled"} title="Bajar un semitono">${ICON_MINUS}</button>
-        <span class="semi ${semi ? "on" : ""}">${semiTxt}</span>
-        <button class="step" data-tool="up" ${pitched && semi < MAX_SEMI ? "" : "disabled"} title="Subir un semitono">${ICON_PLUS}</button>
-      </div>
-    </div>`;
+    ${semi && !mixer.saved ? `<button class="btn small" data-tool="save" ${busy ? "disabled" : ""} title="Guarda todas las pistas con este tono en una carpeta nueva dentro del proyecto">${mixer.saving ? "Guardando…" : "Guardar versión"}</button>` : ""}`;
+  const exp = $("#mixExport"), canExport = mixer.tracks.some(t => audible(t) && t.volume > 0 && t.clips.length);
+  updateEditButtons();
+  exp.disabled = mixer.exporting || mixer.pitchLoading || !canExport;
+  exp.textContent = mixer.exporting ? "Exportando…" : "Exportar mezcla";
+  exp.title = canExport ? "Guarda en la carpeta del proyecto un archivo con la mezcla tal como suena: volumen y paneo de cada pista, silenciadas, solo, tono y la cuenta previa si está activada"
+                        : "No hay ninguna pista sonando";
+  const st = mixer.tempoState, bpm = mixer.bpm ? Math.round(mixer.bpm) : null;
+  $("#lcdBpm").innerHTML = bpm ? `<b>${bpm}</b> BPM` : (st === "pending" || st === "running") ? "calculando BPM…" : "sin pulso claro";
+  updateCountBtn();
+  const parts = [];
+  if (mixer.pitchLoading) parts.push('<span class="spin">Transponiendo…</span>');
+  if (mixer.exported) parts.push(`<span class="saved" title="${esc(mixer.exported.path)}">✓ Mezcla exportada: «${esc(mixer.exported.file)}»</span> <button class="btn small" data-tool="show-mix">Mostrar</button>`);
+  if (mixer.saved) parts.push(`<span class="saved" title="${esc(mixer.saved.folder)}">✓ Versión guardada en «${esc(mixer.saved.name)}»</span> <button class="btn small" data-tool="open-saved">Abrir</button>`);
+  const sel = selectedClips().map(([, c]) => c), pl = n => n > 1 ? "s" : "";
+  if (mixer.drag) parts.unshift(`Moviendo ${mixer.drag.n} clip${pl(mixer.drag.n)}: <span class="delta">${fmtOffset(mixer.drag.delta)}</span>${mixer.drag.snapped ? " · imán" : ""}`);
+  else if (sel.length) parts.unshift(`${sel.length} clip${pl(sel.length)} seleccionado${pl(sel.length)}` +
+    (sel.length === 1 ? ` · desplazamiento <span class="delta">${fmtOffset(sel[0].offset)}</span>` : "") +
+    ` · <kbd>←</kbd><kbd>→</kbd> afinar · <kbd>⌫</kbd> eliminar` + (sel.some(c => c.offset) ? ` <button class="btn small" data-tool="zero">Volver a 0</button>` : ""));
+  const notice = parts.length > 0;                  // un aviso tiene prioridad sobre la ayuda de teclas
+  if (!notice) parts.push(`· ${mixer.tracks.length} pistas${mixer.songDuration ? " · " + fmtTime(mixer.songDuration) : ""}${timeline() ? " · con cuenta" : ""}`);
+  $("#mixStatus").innerHTML = parts.join(" &nbsp; ");
+  document.querySelector(".daw-status .keys").hidden = notice;
 }
-$("#mixTools").onclick = e => {
+function onTool(e) {
   const b = e.target.closest("[data-tool]"); if (!b || b.disabled) return;
   const t = b.dataset.tool;
   if (t === "up") setSemitones(mixer.semitones + 1);
   if (t === "down") setSemitones(mixer.semitones - 1);
   if (t === "save") saveVersion();
+  if (t === "zero") { pushUndo("Volver a 0"); selectedClips().forEach(([, c]) => c.offset = 0); commitLayout(); }
   if (t === "open-saved" && mixer.saved) api(`/api/sessions/${mixer.session.id}/reveal?sub=${encodeURIComponent(mixer.saved.name)}`, { method: "POST" }).catch(e => toast(e.message));
-};
+  if (t === "show-mix" && mixer.exported) api(`/api/sessions/${mixer.session.id}/reveal?file=${encodeURIComponent(mixer.exported.file)}`, { method: "POST" }).catch(e => toast(e.message));
+}
+$("#toneBox").onclick = onTool;
+$("#mixStatus").onclick = onTool;
 
-function peaks(buf, n) {
+// ---- pistas: cabecera (M, S, volumen, paneo) + carril con la forma de onda
+function peaks(buf) {
   const ch = buf.getChannelData(0), ch2 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : ch;
-  const step = Math.floor(ch.length / n) || 1, out = new Float32Array(n);
-  for (let i = 0; i < n; i++) { let m = 0; const end = Math.min(ch.length, (i + 1) * step); for (let j = i * step; j < end; j += 16) { const v = Math.abs(ch[j]) + Math.abs(ch2[j]); if (v > m) m = v; } out[i] = m / 2; }
+  const per = buf.sampleRate / PEAK_RATE, n = Math.ceil(ch.length / per), out = new Float32Array(n);
+  const stride = Math.max(1, Math.floor(per / 50));
+  for (let i = 0; i < n; i++) {
+    let m = 0; const a = Math.floor(i * per), e = Math.min(ch.length, Math.floor((i + 1) * per));
+    for (let j = a; j < e; j += stride) { const v = Math.max(Math.abs(ch[j]), Math.abs(ch2[j])); if (v > m) m = v; }
+    out[i] = m;
+  }
   return out;
 }
-function drawWave(canvas, data, color, dim) {
-  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
-  canvas.width = w * dpr; canvas.height = h * dpr;
-  const g = canvas.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
-  g.fillStyle = color; g.globalAlpha = dim ? .25 : .9;
-  const bw = w / data.length;
-  for (let i = 0; i < data.length; i++) { const v = Math.min(1, data[i] * 1.6) * (h / 2 - 1); g.fillRect(i * bw, h / 2 - v, Math.max(1, bw * .8), v * 2 || 1); }
-}
 function renderTracks() {
-  $("#tracks").innerHTML = mixer.tracks.map((t, i) => `
-    <div class="track ${baseKey(t.key) === METRO_KEY ? "metro" : ""}" data-i="${i}">
-      <div class="name" title="${esc(t.file || t.label)}"><i class="dot" style="background:${trackColor(t.key)}"></i><span class="lbl">${esc(t.label)}</span>${baseKey(t.key) === METRO_KEY
-        ? `<button class="dl" data-reveal="1" title="Guardado en la carpeta del proyecto: ${esc(t.file || "")} · clic para abrirla">${ICON_FOLDER}</button>` : ""}</div>
-      <div class="ms"><button class="m ${t.mute ? "on" : ""}" title="Silenciar">M</button><button class="s ${t.solo ? "on" : ""}" title="Solo">S</button></div>
-      <div class="wave"><canvas></canvas><div class="ph"></div></div>
-      <input type="range" min="0" max="150" value="${Math.round(t.volume * 100)}" title="Volumen">
-    </div>`).join("");
-  document.querySelectorAll(".track").forEach(row => {
+  $("#tracksScroll").innerHTML = mixer.tracks.map((t, i) => {
+    const metro = baseKey(t.key) === METRO_KEY;
+    const edited = !isDefaultLayout(t), n = t.clips.length;
+    const badge = !edited ? "" : n === 0 ? "vacía" : n > 1 ? `${n} clips` : t.clips[0].offset ? fmtOffset(t.clips[0].offset) : "recortada";
+    return `<div class="trow ${metro ? "metro" : ""} ${audible(t) ? "" : "off"} ${t.clips.some(c => c.sel) ? "sel" : ""}" data-i="${i}" style="--c:${trackColor(t.key)}">
+      <div class="thead">
+        <div class="tname" title="Clic: seleccionar todos los clips de la pista · ⌘/Ctrl o ⇧ + clic: agregarlos a la selección"><span class="num">${i + 1}</span><span class="lbl" title="${esc(t.file || t.label)}">${esc(t.label)}</span>${edited
+          ? `<span class="offb" data-off="1" title="Pista editada (${esc(badge)}) · clic: restaurarla entera y sin mover">${esc(badge)}</span>` : ""}${metro
+          ? `<button class="dl" data-reveal="1" title="Guardado en la carpeta del proyecto: ${esc(t.file || "")} · clic para abrirla">${ICON_FOLDER}</button>` : ""}
+          <div class="ms"><button class="m ${t.mute ? "on" : ""}" title="Silenciar">M</button><button class="s ${t.solo ? "on" : ""}" title="Solo">S</button></div></div>
+        <div class="tctl" title="Volumen · doble clic: ${metro ? METRO_DB : 0} dB"><span class="k">Vol</span><input type="range" class="vol" min="${DB_MIN}" max="${DB_MAX}" step="0.5" value="${toDb(t.volume)}"><span class="rd vrd">${fmtDb(t.volume)}</span></div>
+        <div class="tctl" title="Paneo izquierda–derecha · doble clic: centro"><span class="k">Pan</span><input type="range" class="pan" min="-100" max="100" step="1" value="${Math.round(t.pan * 100)}"><span class="rd prd">${fmtPan(t.pan)}</span></div>
+      </div>
+      <div class="lane"><canvas></canvas></div>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".trow").forEach(row => {
     const t = mixer.tracks[+row.dataset.i];
-    row.querySelector(".m").onclick = () => { t.mute = !t.mute; renderTracks(); applyGains(); };
+    row.querySelector(".m").onclick = () => { t.mute = !t.mute; mixer.exported = null; renderTracks(); applyGains(); };
+    row.querySelector(".s").onclick = () => { t.solo = !t.solo; mixer.exported = null; renderTracks(); applyGains(); };
     const dl = row.querySelector("[data-reveal]");
     if (dl) dl.onclick = () => api(`/api/sessions/${mixer.session.id}/reveal`, { method: "POST" }).catch(e => toast(e.message));
-    row.querySelector(".s").onclick = () => { t.solo = !t.solo; renderTracks(); applyGains(); };
-    row.querySelector("input").oninput = e => { t.volume = e.target.value / 100; applyGains(); };
-    row.querySelector(".wave").onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width * mixer.duration); };
+    const vol = row.querySelector(".vol"), pan = row.querySelector(".pan");
+    const setVol = g => { t.volume = g; row.querySelector(".vrd").textContent = fmtDb(g); applyGains(); mixChanged(); };
+    const setPan = p => { t.pan = p; row.querySelector(".prd").textContent = fmtPan(p); applyGains(); mixChanged(); };
+    vol.oninput = () => setVol(fromDb(+vol.value));
+    vol.ondblclick = () => { vol.value = toDb(defaultVolume(t.key)); setVol(defaultVolume(t.key)); };
+    pan.oninput = () => setPan(Math.abs(+pan.value) <= 2 ? 0 : +pan.value / 100);     // se «engancha» al centro
+    pan.ondblclick = () => { pan.value = 0; setPan(0); };
+    row.querySelector(".tname").onclick = e => {
+      if (e.target.closest("button, .offb")) return;
+      selectTrackClips(t, e.metaKey || e.ctrlKey || e.shiftKey);
+    };
+    const ob = row.querySelector("[data-off]");
+    if (ob) ob.onclick = e => { e.stopPropagation(); pushUndo("Restaurar pista"); t.clips = [fullClip(t)]; commitLayout(); };
+    row.querySelector(".lane").onpointerdown = e => laneDown(e, t, row.querySelector(".lane"));
   });
-  redrawWaves(); updateTime(); renderMixTools();
+  measureGrid(); drawAll(); updateTime(); renderMixTools();
 }
+// ---- edición en clips: seleccionar, mover, dividir, eliminar, deshacer (como en un editor multipista)
+function fmtOffset(o) { const ms = Math.round(o * 1000); return (ms > 0 ? "+" : ms < 0 ? "−" : "") + (Math.abs(ms) >= 1000 ? (Math.abs(o)).toFixed(3) + " s" : Math.abs(ms) + " ms"); }
+function clearSelection() { allClips().forEach(([, c]) => c.sel = false); }
+function selectTrackClips(t, additive) {
+  const mine = t.clips.length && t.clips.every(c => c.sel), only = mine && selectedClips().length === t.clips.length;
+  if (additive) t.clips.forEach(c => c.sel = !mine);
+  else { clearSelection(); if (!only) t.clips.forEach(c => c.sel = true); }
+  refreshSelection();
+}
+function selectAll(on = true) { allClips().forEach(([, c]) => c.sel = on); refreshSelection(); }
+function refreshSelection() {
+  document.querySelectorAll(".trow").forEach(row => row.classList.toggle("sel", !!mixer.tracks[+row.dataset.i]?.clips.some(c => c.sel)));
+  drawLanes(); renderMixTools();
+}
+function updateEditButtons() {
+  $("#undoBtn").disabled = !mixer.undo.length; $("#redoBtn").disabled = !mixer.redo.length;
+  $("#deleteBtn").disabled = !selectedClips().length; $("#splitBtn").disabled = !mixer.tracks.length;
+  $("#undoBtn").title = mixer.undo.length ? `Deshacer «${mixer.undo.at(-1).label}» (⌘/Ctrl+Z)` : "Deshacer (⌘/Ctrl+Z)";
+  $("#redoBtn").title = mixer.redo.length ? `Rehacer «${mixer.redo.at(-1).label}» (⇧⌘/Ctrl+Z)` : "Rehacer (⇧⌘/Ctrl+Z)";
+}
+// Deshacer / rehacer: fotos de los clips de todas las pistas
+const snapshot = () => mixer.tracks.map(t => t.clips.map(c => ({ ...c })));
+function restoreSnapshot(state) { mixer.tracks.forEach((t, i) => { if (state[i]) t.clips = state[i].map(c => ({ ...c })); }); }
+function pushUndo(label) {
+  mixer.undo.push({ state: snapshot(), label }); if (mixer.undo.length > 100) mixer.undo.shift();
+  mixer.redo = [];
+}
+function undo() {
+  const u = mixer.undo.pop(); if (!u) return;
+  mixer.redo.push({ state: snapshot(), label: u.label }); restoreSnapshot(u.state); commitLayout(); toast(`Deshecho: ${u.label}`);
+}
+function redo() {
+  const r = mixer.redo.pop(); if (!r) return;
+  mixer.undo.push({ state: snapshot(), label: r.label }); restoreSnapshot(r.state); commitLayout(); toast(`Rehecho: ${r.label}`);
+}
+function moveClips(list, delta) { list.forEach(c => { c.offset = r4(Math.max(-60, Math.min(60, c.offset + delta))); }); }
+// Divide en el cursor los clips seleccionados (o, si no hay selección, todos los que pasan por el cursor)
+function splitAtPlayhead() {
+  const song = position() - pre(), sel = selectedClips();
+  const targets = (sel.length ? sel : allClips()).filter(([, c]) => song > c.offset + c.in + 0.005 && song < c.offset + c.out - 0.005);
+  if (!targets.length) { toast(sel.length ? "El cursor no pasa por los clips seleccionados" : "El cursor no pasa por ningún clip"); return; }
+  pushUndo(targets.length > 1 ? `Dividir ${targets.length} clips` : "Dividir clip");
+  targets.forEach(([t, c]) => {
+    const cut = r4(song - c.offset);
+    t.clips.splice(t.clips.indexOf(c) + 1, 0, { ...c, in: cut });
+    c.out = cut;
+  });
+  commitLayout();
+}
+function deleteSelected() {
+  const sel = selectedClips(); if (!sel.length) return;
+  pushUndo(sel.length > 1 ? `Eliminar ${sel.length} clips` : "Eliminar clip");
+  sel.forEach(([t, c]) => t.clips.splice(t.clips.indexOf(c), 1));
+  commitLayout();
+}
+$("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
+$("#splitBtn").onclick = splitAtPlayhead; $("#deleteBtn").onclick = deleteSelected;
+// Tras editar: rehace la línea de tiempo, retoma la reproducción en el mismo punto y guarda la edición
+function commitLayout() {
+  replaceBuffers(() => relayout());
+  mixer.exported = null; renderTracks();
+  clearTimeout(mixer.layoutTimer);
+  const session = mixer.session;
+  mixer.layoutTimer = setTimeout(() => {
+    if (session !== mixer.session) return;
+    const clips = Object.fromEntries(mixer.tracks.map(t => [t.key, clipData(t)]));
+    api(`/api/sessions/${session.id}/layout`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clips }) })
+      .catch(e => toast("No se pudo guardar la edición: " + e.message));
+  }, 500);
+}
+// Puntos a los que se pega el imán (línea de tiempo): pulsos, semicorcheas con zoom, la cuenta y el inicio
+function snapTime(T) {
+  const pps = viewPps(), P = pre(), radius = 9 / pps, b = mixer.beats, per = beatPeriod();
+  let best = 0, dist = Math.abs(T);
+  const consider = x => { const d = Math.abs(T - x); if (d < dist) { best = x; dist = d; } };
+  (timeline()?.clicks || []).forEach(consider);
+  for (let i = 0; i < b.length; i++) {
+    const x = b[i] + P; if (x < T - 2 || x > T + 2) continue;
+    consider(x);
+    if (per * pps > 70 && i + 1 < b.length) for (let q = 1; q < 4; q++) consider(b[i] + (b[i + 1] - b[i]) * q / 4 + P);
+  }
+  return dist <= radius ? best : T;
+}
+function clipAt(t, T) {
+  const song = T - pre();
+  for (let i = t.clips.length - 1; i >= 0; i--) { const c = t.clips[i]; if (song >= c.offset + c.in && song < c.offset + c.out) return c; }
+  return null;
+}
+function laneDown(e, t, lane) {
+  if (e.button !== 0 || !mixer.duration) return;
+  const multi = e.metaKey || e.ctrlKey || e.shiftKey, rect = lane.getBoundingClientRect(), x0 = e.clientX;
+  const grab = timeAtX(e.clientX - rect.left), clip = clipAt(t, grab);
+  if (!clip) {                                                   // zona vacía del carril: solo mueve el cursor
+    if (!multi) { clearSelection(); refreshSelection(); seekTo(grab); }
+    return;
+  }
+  const wasSelected = clip.sel;
+  if (multi) clip.sel = !clip.sel;
+  else if (!clip.sel) { clearSelection(); clip.sel = true; }
+  refreshSelection();
+  const moving = clip.sel ? selectedClips().map(([, c]) => c) : [];
+  const base = moving.map(c => c.offset);
+  let dragging = false;
+  try { lane.setPointerCapture(e.pointerId); } catch {}
+  lane.onpointermove = ev => {
+    if (!moving.length || (!dragging && Math.abs(ev.clientX - x0) < 4)) return;
+    if (!dragging) pushUndo(moving.length > 1 ? `Mover ${moving.length} clips` : "Mover clip");
+    dragging = true; lane.classList.add("dragging");
+    const raw = timeAtX(ev.clientX - rect.left), target = mixer.snap && !ev.altKey ? snapTime(raw) : raw;
+    moving.forEach((c, i) => { c.offset = base[i]; }); moveClips(moving, target - grab);
+    mixer.drag = { n: moving.length, delta: moving[0].offset - base[0], snapped: target !== raw };
+    drawLanes(); renderMixTools();
+  };
+  lane.onpointerup = () => {
+    lane.onpointermove = lane.onpointerup = null; lane.classList.remove("dragging");
+    if (dragging) { mixer.drag = null; commitLayout(); return; }
+    if (!multi && wasSelected) { clearSelection(); clip.sel = true; refreshSelection(); }   // clic simple: solo este clip
+    if (!multi) seekTo(grab);                                    // y el cursor va a ese punto
+  };
+}
+$("#tracksScroll").addEventListener("pointerdown", e => { if (e.target === e.currentTarget && selectedClips().length) selectAll(false); });
+function updateSnapBtn() { const b = $("#snapBtn"); b.classList.toggle("on", mixer.snap); }
+// En Windows los atajos se escriben con Ctrl
+if (!/Mac/i.test(navigator.platform)) document.querySelectorAll(".daw-status .keys kbd, .corner [title], .edit-tools [title]").forEach(el => {
+  if (el.tagName === "KBD") el.textContent = el.textContent.replace("⌘", "Ctrl+");
+  else el.title = el.title.replace(/⌘\/Ctrl/g, "Ctrl").replace(/⇧⌘\/Ctrl/g, "Ctrl+⇧");
+});
+$("#snapBtn").onclick = () => { mixer.snap = !mixer.snap; localStorage.setItem("sf.snap", mixer.snap ? "1" : "0"); updateSnapBtn(); };
+updateSnapBtn();
+
 function audible(t) { const anySolo = mixer.tracks.some(x => x.solo); return anySolo ? t.solo : !t.mute; }
-function redrawWaves() { document.querySelectorAll(".track").forEach(row => { const t = mixer.tracks[+row.dataset.i]; drawWave(row.querySelector("canvas"), t.peaks, trackColor(t.key), !audible(t)); }); }
 function applyGains() {
   const now = audioCtx().currentTime;
-  mixer.tracks.forEach(t => t.gain.gain.setTargetAtTime(audible(t) ? t.volume : 0, now, 0.015));
-  redrawWaves();
+  mixer.tracks.forEach(t => {
+    t.gain.gain.setTargetAtTime(audible(t) ? t.volume : 0, now, 0.015);
+    if (t.panner) t.panner.pan.setTargetAtTime(t.pan, now, 0.015);
+  });
+  if (mixer.clickBus) { mixer.clickBus.gain.gain.setTargetAtTime(countVolume(), now, 0.015); mixer.clickBus.panner?.pan.setTargetAtTime(countPan(), now, 0.015); }
+  document.querySelectorAll(".trow").forEach(row => row.classList.toggle("off", !audible(mixer.tracks[+row.dataset.i])));
+  drawLanes();
+  const exp = $("#mixExport"); if (exp && !mixer.exporting) exp.disabled = mixer.pitchLoading || !mixer.tracks.some(t => audible(t) && t.volume > 0 && t.clips.length);
 }
-function position() { return mixer.playing ? Math.min(mixer.duration, audioCtx().currentTime - mixer.startAt) : mixer.offset; }
-function startPlayback(at) {
+
+// ---- vista: zoom y desplazamiento horizontal (la regla y los carriles muestran la misma ventana de tiempo)
+function laneWidth() { const l = document.querySelector(".trow .lane") || $("#ruler"); return l ? l.clientWidth : 0; }
+const viewSpan = () => mixer.duration / mixer.view.zoom;
+const viewPps = () => { const w = laneWidth(); return mixer.duration && w ? w / viewSpan() : 1; };
+const timeAtX = x => mixer.view.start + x / viewPps();
+function clampView() { mixer.view.start = Math.max(0, Math.min(mixer.duration - viewSpan(), mixer.view.start)); }
+function maxZoom() { return Math.max(1, mixer.duration * 4000 / Math.max(1, laneWidth())); }  // hasta 4000 px/s (¼ ms por píxel)
+function setZoom(z, anchor = null) {
+  if (!mixer.duration) return;
+  const span0 = viewSpan(), at = anchor ?? (mixer.view.start + span0 / 2), frac = (at - mixer.view.start) / span0;
+  mixer.view.zoom = Math.max(1, Math.min(maxZoom(), z));
+  mixer.view.start = at - frac * viewSpan(); clampView(); drawAll();
+}
+$(".corner").onclick = e => {
+  const b = e.target.closest("[data-zoom]"); if (!b) return;
+  const z = b.dataset.zoom, p = position();
+  const anchor = p >= mixer.view.start && p <= mixer.view.start + viewSpan() ? p : null;   // acercar hacia el cursor si se ve
+  if (z === "fit") setZoom(1); else setZoom(mixer.view.zoom * (z === "in" ? 2 : 0.5), anchor);
+};
+$("#tracksScroll").addEventListener("wheel", e => {
+  if (!mixer.duration) return;
+  if (e.ctrlKey || e.metaKey) {                      // pellizco del trackpad o ⌘/Ctrl + rueda: zoom
+    e.preventDefault();
+    const lane = document.querySelector(".trow .lane"), x = lane ? e.clientX - lane.getBoundingClientRect().left : 0;
+    setZoom(mixer.view.zoom * Math.exp(-e.deltaY * 0.01), x > 0 ? timeAtX(x) : null);
+  } else if (mixer.view.zoom > 1 && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) {
+    e.preventDefault();
+    mixer.view.start += (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) / viewPps(); clampView(); drawAll();
+  }
+}, { passive: false });
+// Barra de desplazamiento horizontal propia
+$("#hthumb").onpointerdown = e => {
+  const thumb = e.currentTarget, x0 = e.clientX, s0 = mixer.view.start, w = $("#hscroll").clientWidth;
+  thumb.setPointerCapture(e.pointerId); thumb.style.cursor = "grabbing";
+  thumb.onpointermove = ev => { mixer.view.start = s0 + (ev.clientX - x0) / w * mixer.duration; clampView(); drawAll(); };
+  thumb.onpointerup = () => { thumb.onpointermove = null; thumb.style.cursor = ""; };
+};
+$("#hscroll").onpointerdown = e => {
+  if (e.target !== e.currentTarget) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  mixer.view.start = (e.clientX - r.left) / r.width * mixer.duration - viewSpan() / 2; clampView(); drawAll();
+};
+// Regla: clic o arrastre para mover el cursor
+$("#ruler").onpointerdown = e => {
+  if (!mixer.duration) return;
+  const c = e.currentTarget, left = c.getBoundingClientRect().left;
+  c.setPointerCapture(e.pointerId);
+  const at = ev => Math.max(0, Math.min(mixer.duration, timeAtX(ev.clientX - left)));
+  const was = mixer.playing; stopPlayback(); mixer.offset = at(e); updateTime();
+  c.onpointermove = ev => { mixer.offset = at(ev); updateTime(); };
+  c.onpointerup = ev => { c.onpointermove = c.onpointerup = null; seekTo(at(ev)); if (was) startPlayback(mixer.offset); };
+};
+function measureGrid() {
+  const sc = $("#tracksScroll"); if (!sc) return;
+  $("#dawGrid").style.setProperty("--sb", (sc.offsetWidth - sc.clientWidth) + "px");
+}
+new ResizeObserver(() => { if (mixVisible() && mixer.session) { measureGrid(); clampView(); drawAll(); } }).observe($("#tracksScroll"));
+
+// ---- dibujo
+function prepCanvas(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function barStep(per, pps) { return [1, 2, 4, 8, 16, 32, 64].find(s => 4 * per * s * pps >= 36) || 128; }
+function drawGrid(g, w, h) {
+  const b = mixer.beats; if (!mixer.duration) return;
+  const pps = viewPps(), P = pre(), start = mixer.view.start - P, end = start + w / pps, per = beatPeriod(), tl = timeline();
+  if (tl) {                                                     // la zona de la cuenta, con sus pulsos
+    const x0 = (tl.clicks[0] - mixer.view.start) * pps, x1 = (countEnd() - mixer.view.start) * pps;
+    g.fillStyle = "rgba(245,165,36,.045)"; g.fillRect(x0, 0, x1 - x0, h);
+    tl.clicks.forEach((c, k) => { g.fillStyle = k % 4 === 0 ? "rgba(245,165,36,.22)" : "rgba(245,165,36,.08)"; g.fillRect(Math.round((c - mixer.view.start) * pps), 0, 1, h); });
+  }
+  if (!b.length) return;
+  if (per * pps > 70) {                                          // semicorcheas (sirven al imán con mucho zoom)
+    g.fillStyle = "rgba(255,255,255,.018)";
+    for (let i = 0; i < b.length - 1; i++) {
+      if (b[i + 1] < start || b[i] > end) continue;
+      for (let q = 1; q < 4; q++) g.fillRect(Math.round((b[i] + (b[i + 1] - b[i]) * q / 4 - start) * pps), 0, 1, h);
+    }
+  }
+  const step = 4 * barStep(per, pps), beatsToo = per * pps > 16;
+  for (let i = 0; i < b.length; i++) {
+    const t = b[i]; if (t < start) continue; if (t > end) break;
+    const isBar = i % 4 === 0;
+    if (isBar ? i % step !== 0 : !beatsToo) continue;
+    g.fillStyle = isBar ? "rgba(255,255,255,.075)" : "rgba(255,255,255,.03)";
+    g.fillRect(Math.round((t - start) * pps), 0, 1, h);
+  }
+}
+function drawLane(canvas, t) {
+  const { g, w, h } = prepCanvas(canvas);
+  if (!mixer.duration) return;
+  drawGrid(g, w, h);
+  const pps = viewPps(), P = pre(), tl = timeline(), mid = h / 2, amp = h / 2 - 6, color = trackColor(t.key), on = audible(t) && t.clips.length > 0;
+  if (tl && baseKey(t.key) === METRO_KEY) {                     // los clics de la cuenta, al comienzo del metrónomo
+    g.fillStyle = "#f5a524";
+    tl.clicks.forEach((c, k) => { const x = Math.round((c - mixer.view.start) * pps), v = (k % 4 === 0 ? .9 : .6) * amp; g.fillRect(x, mid - v, 2, v * 2); });
+  }
+  t.clips.forEach(c => drawClip(g, w, h, t, c, pps, P, color, on));
+  g.globalAlpha = 1;
+  g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(0, mid, w, 1);
+}
+function drawClip(g, w, h, t, c, pps, P, color, on) {
+  const mid = h / 2, amp = h / 2 - 6;
+  const start = mixer.view.start - P - c.offset;                 // segundo del archivo en x = 0
+  const cx0 = Math.round((c.in - start) * pps), cx1 = Math.round((c.out - start) * pps);
+  const vx0 = Math.max(0, cx0), vx1 = Math.min(w, cx1);
+  if (vx1 <= vx0) return;
+  g.fillStyle = color; g.globalAlpha = c.sel ? .2 : .07; g.fillRect(vx0, 1, vx1 - vx0, h - 2);
+  g.globalAlpha = c.sel ? .95 : on ? .45 : .2; g.fillRect(vx0, 1, vx1 - vx0, 2);
+  g.globalAlpha = c.sel ? .6 : .25; g.fillStyle = c.sel ? "#fff" : color;       // bordes del clip (se ven los cortes)
+  if (cx0 >= 0) g.fillRect(cx0, 1, 1, h - 2);
+  if (cx1 <= w) g.fillRect(cx1 - 1, 1, 1, h - 2);
+  if (c.sel) { g.fillRect(vx0, h - 2, vx1 - vx0, 1); g.fillRect(vx0, 1, vx1 - vx0, 1); }
+  g.globalAlpha = 1;
+  if (c.offset && cx0 >= -40 && cx1 - cx0 > 50) {               // cuánto se movió, al comienzo del clip
+    g.font = "10px ui-monospace, Menlo, monospace"; g.fillStyle = "#f5a524";
+    g.fillText(fmtOffset(c.offset), Math.max(4, cx0 + 4), 13);
+  }
+  g.fillStyle = color; g.globalAlpha = on ? .88 : .22;
+  const buf = t.buffer, sr = buf.sampleRate;
+  if (pps > PEAK_RATE) {                                         // mucho zoom: la forma de onda real, muestra a muestra
+    const c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : c0, n = c0.length;
+    let prevY = null;
+    for (let x = vx0; x < vx1; x++) {
+      const a = Math.floor((start + x / pps) * sr), e = Math.max(a + 1, Math.floor((start + (x + 1) / pps) * sr));
+      if (e <= 0) continue; if (a >= n) break;
+      let mn = 1, mx = -1;
+      for (let i = Math.max(0, a); i < Math.min(n, e); i++) { const v = (c0[i] + c1[i]) / 2; if (v < mn) mn = v; if (v > mx) mx = v; }
+      let y0 = mid - Math.min(1, mx) * amp, y1 = mid - Math.max(-1, mn) * amp;
+      if (prevY !== null) { y0 = Math.min(y0, prevY); y1 = Math.max(y1, prevY); }   // une los puntos (se ve continua)
+      g.fillRect(x, y0, 1, Math.max(1, y1 - y0)); prevY = (mid - ((mx + mn) / 2) * amp);
+    }
+  } else {
+    const data = t.peaks;
+    for (let x = vx0; x < vx1; x++) {
+      const a = Math.floor((start + x / pps) * PEAK_RATE); if (a < 0) continue; if (a >= data.length) break;
+      const e = Math.max(a + 1, Math.floor((start + (x + 1) / pps) * PEAK_RATE));
+      let m = 0; for (let i = a; i < e && i < data.length; i++) if (data[i] > m) m = data[i];
+      const v = Math.min(1, m) * amp; g.fillRect(x, mid - v, 1, Math.max(1, v * 2));
+    }
+  }
+  g.globalAlpha = 1;
+}
+function drawLanes() { document.querySelectorAll(".trow").forEach(row => drawLane(row.querySelector("canvas"), mixer.tracks[+row.dataset.i])); }
+function drawRuler() {
+  const { g, w, h } = prepCanvas($("#ruler"));
+  if (!mixer.duration) return;
+  const pps = viewPps(), P = pre(), tl = timeline(), start = mixer.view.start - P, end = start + w / pps;   // tiempo de la canción
+  g.font = "10.5px ui-monospace, Menlo, monospace"; g.textBaseline = "alphabetic";
+  if (tl) {                                                     // compases −2 y −1: la cuenta previa
+    const x0 = (tl.clicks[0] - mixer.view.start) * pps, x1 = (countEnd() - mixer.view.start) * pps;
+    g.fillStyle = "rgba(245,165,36,.10)"; g.fillRect(x0, 0, x1 - x0, h);
+    tl.clicks.forEach((c, k) => {
+      const x = Math.round((c - mixer.view.start) * pps);
+      g.fillStyle = "#c9862a";
+      if (k % 4 === 0) { g.fillRect(x, 2, 1, 13); g.fillText(k ? "−1" : "−2", x + 4, 12); } else g.fillRect(x, 10, 1, 5);
+    });
+  }
+  // Compases (arriba): número de compás contando desde el primer pulso detectado (4/4)
+  const b = mixer.beats;
+  if (b.length) {
+    const per = beatPeriod(), step = 4 * barStep(per, pps), beatsToo = per * pps > 9;
+    for (let i = 0; i < b.length; i++) {
+      const t = b[i]; if (t < start - 1) continue; if (t > end) break;
+      const x = Math.round((t - start) * pps);
+      if (i % step === 0) { g.fillStyle = "#9aa1b2"; g.fillRect(x, 2, 1, 13); g.fillText(String(i / 4 + 1), x + 4, 12); }
+      else if (beatsToo || i % 4 === 0) { g.fillStyle = "#4a4f5d"; g.fillRect(x, i % 4 === 0 ? 7 : 10, 1, i % 4 === 0 ? 8 : 5); }
+    }
+  }
+  // Tiempo (abajo)
+  const st = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => s * pps >= 64) || 600;
+  const dec = st >= 1 ? 0 : st >= 0.1 ? 1 : st >= 0.01 ? 2 : 3;
+  g.fillStyle = "#6c7282";
+  for (let t = Math.ceil(start / st) * st; t <= end + 1e-6; t += st) {
+    const x = Math.round((t - start) * pps); g.fillRect(x, h - 6, 1, 6);
+    const a = Math.abs(t) + 1e-7, m = Math.floor(a / 60), sec = a - m * 60, sign = t < -1e-6 ? "−" : "";
+    g.fillText(`${sign}${m}:${dec ? sec.toFixed(dec).padStart(3 + dec, "0") : String(Math.floor(sec)).padStart(2, "0")}`, x + 3, h - 8);
+  }
+  g.fillStyle = "#2a2e38"; g.fillRect(0, h - 1, w, 1);
+}
+function drawHScroll() {
+  const z = mixer.view.zoom, th = $("#hthumb");
+  th.hidden = !mixer.duration || z <= 1.0001;
+  if (th.hidden) return;
+  th.style.left = (mixer.view.start / mixer.duration * 100) + "%"; th.style.width = Math.max(2, 100 / z) + "%";
+}
+function drawAll() {
+  if (!mixer.session || !mixVisible()) return;
+  drawRuler(); drawLanes(); drawHScroll(); placePlayhead(position());
+  document.querySelectorAll(".corner [data-zoom]").forEach(b => b.disabled = !mixer.duration
+    || (b.dataset.zoom !== "in" && mixer.view.zoom <= 1) || (b.dataset.zoom === "in" && mixer.view.zoom >= maxZoom()));
+}
+function placePlayhead(p) {
+  const ph = $("#playhead"), x = (p - mixer.view.start) * viewPps(), w = laneWidth();
+  ph.hidden = !mixer.duration || x < 0 || x > w;
+  ph.style.left = `calc(var(--head) + ${Math.round(x)}px)`;
+}
+
+// ---- reproducción
+function position() {
+  if (!mixer.playing) return mixer.offset;
+  return Math.max(mixer.playFrom, Math.min(mixer.duration, audioCtx().currentTime - mixer.startAt));
+}
+function clickBus(ctx) {
+  const gain = ctx.createGain(); gain.gain.value = countVolume();
+  let panner = null;
+  if (ctx.createStereoPanner) {
+    panner = ctx.createStereoPanner(); panner.channelCountMode = "explicit"; panner.channelCount = 2; panner.pan.value = countPan();
+    gain.connect(panner); panner.connect(ctx.destination); mixer.countNodes.push(panner);
+  } else gain.connect(ctx.destination);
+  mixer.countNodes.push(gain);
+  return (mixer.clickBus = { gain, panner });
+}
+function playClick(ctx, bus, accent, when) {
+  const s = ctx.createBufferSource(); s.buffer = clickBuffer(accent); s.connect(bus.gain); s.start(when); mixer.countNodes.push(s);
+}
+// `at` = posición en la línea de tiempo. `countIn` = el usuario pulsó reproducir: si empieza después de la cuenta
+// de la línea de tiempo (a mitad de canción), suenan 8 clics antes y la música entra a tempo en el siguiente pulso.
+function startPlayback(at, countIn = false) {
   const ctx = audioCtx(); if (ctx.state === "suspended") ctx.resume();
-  const when = ctx.currentTime + 0.06;
-  mixer.tracks.forEach(t => { const s = ctx.createBufferSource(); s.buffer = t.buffer; s.connect(t.gain); s.start(when, Math.min(at, t.buffer.duration)); t.src = s; });
-  mixer.startAt = when - at; mixer.playing = true; $("#playBtn").innerHTML = ICON_PAUSE; tick();
+  let when = ctx.currentTime + 0.06;
+  mixer.counting = null;
+  const tl = timeline(), P = pre();
+  const ahead = tl ? tl.clicks.map((c, k) => [c, k]).filter(([c]) => c >= at - 0.005) : [];
+  const live = countIn && mixer.countIn && !ahead.length ? countInPlan(at - P) : null;
+  const bus = ahead.length || live ? clickBus(ctx) : null;
+  if (live) {
+    const clicks = [];
+    for (let k = 0; k < COUNT_CLICKS; k++) { const t = when + k * live.per; playClick(ctx, bus, k % 4 === 0, t); clicks.push(t); }
+    when = when + COUNT_CLICKS * live.per - live.lead;          // el 9.º pulso cae en el siguiente pulso de la canción
+    mixer.counting = { clicks, songAt: when };
+  }
+  ahead.forEach(([c, k]) => playClick(ctx, bus, k % 4 === 0, when + (c - at)));
+  const off = at - P;                                            // posición dentro de la canción (negativa en la cuenta)
+  mixer.tracks.forEach(t => {
+    t.srcs = [];
+    t.clips.forEach(c => {
+      const begin = c.offset + c.in, end = Math.min(c.offset + c.out, c.offset + t.buffer.duration);   // en la canción
+      if (off >= end) return;
+      const skip = Math.max(0, off - begin);
+      const s = ctx.createBufferSource(); s.buffer = t.buffer; s.connect(t.gain);
+      s.start(when + Math.max(0, begin - off), c.in + skip, end - begin - skip); t.srcs.push(s);
+    });
+  });
+  mixer.startAt = when - at; mixer.playFrom = at; mixer.playing = true; $("#playBtn").innerHTML = ICON_PAUSE; tick();
 }
 function stopPlayback(keepOffset = true) {
   if (mixer.playing) mixer.offset = position();
-  mixer.tracks.forEach(t => { try { t.src?.stop(); } catch {} t.src = null; });
+  mixer.tracks.forEach(t => { (t.srcs || []).forEach(s => { try { s.stop(); } catch {} }); t.srcs = []; });
+  mixer.countNodes.forEach(n => { try { n.stop?.(); } catch {} try { n.disconnect(); } catch {} });
+  mixer.countNodes = []; mixer.counting = null; mixer.clickBus = null;
   mixer.playing = false; cancelAnimationFrame(mixer.raf); $("#playBtn").innerHTML = ICON_PLAY;
   if (!keepOffset) mixer.offset = 0;
 }
-function togglePlay() { if (!mixer.tracks.length) return; if (mixer.playing) stopPlayback(); else { if (mixer.offset >= mixer.duration - 0.05) mixer.offset = 0; startPlayback(mixer.offset); } }
-function seekTo(sec) { sec = Math.max(0, Math.min(mixer.duration, sec)); const was = mixer.playing; stopPlayback(); mixer.offset = sec; if (was) startPlayback(sec); updateTime(); }
-function updateTime() {
-  const p = position(), d = mixer.duration || 0;
-  $("#time").textContent = `${fmtTime(p)} / ${fmtTime(d)}`;
-  if (!$("#seek")._drag) $("#seek").value = d ? p / d * 1000 : 0;
-  document.querySelectorAll(".track .ph").forEach(ph => ph.style.left = (d ? p / d * 100 : 0) + "%");
+function togglePlay() {
+  if (!mixer.tracks.length) return;
+  if (mixer.playing) { stopPlayback(); updateTime(); return; }
+  if (mixer.offset >= mixer.duration - 0.05) mixer.offset = 0;
+  startPlayback(mixer.offset, true);
 }
-function tick() { updateTime(); if (mixer.playing) { if (position() >= mixer.duration) { stopPlayback(false); updateTime(); return; } mixer.raf = requestAnimationFrame(tick); } }
+function seekTo(sec) { sec = Math.max(0, Math.min(mixer.duration, sec)); const was = mixer.playing; stopPlayback(); mixer.offset = sec; if (was) startPlayback(sec); updateTime(); }
+function goToStart() { seekTo(0); if (mixer.view.zoom > 1) { mixer.view.start = 0; drawAll(); } }
+function updateTime() {
+  const p = position(), now = mixer.ctx ? mixer.ctx.currentTime : 0, tl = timeline();
+  $("#lcdTime").textContent = fmtLcd(p - pre());
+  $("#lcdTotal").textContent = "/ " + fmtTime(mixer.songDuration || 0);
+  const bar = $("#lcdBar"), count = n => `<span class="count">Cuenta ${Math.max(1, n)} / ${COUNT_CLICKS}</span>`;
+  if (mixer.counting && now < mixer.counting.songAt + 0.02) bar.innerHTML = count(mixer.counting.clicks.filter(t => t <= now + 0.01).length);
+  else if (tl && p < countEnd() - 0.01) bar.innerHTML = count(tl.clicks.filter(c => c <= p + 0.01).length);
+  else { const bb = barBeat(p - pre()); bar.textContent = bb ? `Compás ${bb}` : "Compás —"; }
+  placePlayhead(p);
+}
+// Con zoom, la vista sigue al cursor (pasa de página como en un editor multipista)
+function follow(p) {
+  if (mixer.view.zoom <= 1) return;
+  const span = viewSpan();
+  if (p > mixer.view.start + span * 0.98 || p < mixer.view.start) { mixer.view.start = p - span * 0.02; clampView(); drawAll(); }
+}
+function tick() {
+  updateTime();
+  if (!mixer.playing) return;
+  const p = position();
+  if (p >= mixer.duration) { stopPlayback(false); updateTime(); return; }
+  follow(p);
+  mixer.raf = requestAnimationFrame(tick);
+}
 $("#playBtn").innerHTML = ICON_PLAY;
 $("#playBtn").onclick = togglePlay;
-$("#seek").oninput = e => { e.target._drag = true; $("#time").textContent = `${fmtTime(e.target.value / 1000 * mixer.duration)} / ${fmtTime(mixer.duration)}`; };
-$("#seek").onchange = e => { e.target._drag = false; seekTo(e.target.value / 1000 * mixer.duration); };
-document.addEventListener("keydown", e => { if (e.code === "Space" && mixer.tracks.length && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) { e.preventDefault(); togglePlay(); } });
-window.addEventListener("resize", () => mixer.tracks.length && redrawWaves());
+$("#stopBtn").onclick = () => { if (mixer.playing) { stopPlayback(); updateTime(); } else goToStart(); };
+$("#toStartBtn").onclick = goToStart;
+document.addEventListener("keydown", e => {
+  if (!mixVisible() || !mixer.tracks.length || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) && document.activeElement.type !== "range") return;
+  if (e.code === "Space") { e.preventDefault(); document.activeElement.blur?.(); togglePlay(); }
+  const inRange = document.activeElement?.type === "range";
+  const mod = e.metaKey || e.ctrlKey, sel = selectedClips();
+  if ((e.code === "ArrowLeft" || e.code === "ArrowRight") && !inRange && sel.length) {
+    e.preventDefault();
+    if (Date.now() - mixer.lastNudge > 1000 || mixer.undo.at(-1)?.label !== "Afinar") pushUndo("Afinar");   // una pulsación larga = un paso
+    mixer.lastNudge = Date.now();
+    moveClips(sel.map(([, c]) => c), (e.code === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 0.001 : 0.01));
+    commitLayout();
+  }
+  if (e.code === "KeyA" && mod) { e.preventDefault(); selectAll(true); }
+  if (e.code === "Escape" && sel.length) selectAll(false);
+  if (e.code === "KeyZ" && mod) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+  if (e.code === "KeyY" && mod) { e.preventDefault(); redo(); }
+  if (e.code === "KeyK" && mod) { e.preventDefault(); splitAtPlayhead(); }
+  if ((e.code === "Delete" || e.code === "Backspace") && !inRange && sel.length) { e.preventDefault(); deleteSelected(); }
+  if (e.code === "Home") { e.preventDefault(); goToStart(); }
+});
 
 init().then(() => {
   // Enlace directo al mezclador: #mix=<id de trabajo>

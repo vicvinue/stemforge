@@ -179,7 +179,10 @@ def test_make_update_assets_and_full_small_update_flow(tmp_path, monkeypatch):
     files = make_update_assets.main(["--dist", str(dist), "--base-url", dist.resolve().as_uri()])
     manifest = json.loads((dist / "latest.json").read_text())
     assert manifest["version"] == ver and manifest["runtime"] == stemforge.RUNTIME
-    assert set(manifest["full"]) == {"win-cpu"} and len(files) == 3
+    # Los instaladores van solo por torrent: ni en el manifiesto ni en la lista de archivos a subir
+    assert manifest["full"] == {} and [f.name for f in files] == [f"stemforge-app-{ver}.zip", "latest.json"]
+    assert updater.plan(manifest | {"version": "99.0.0", "runtime": stemforge.RUNTIME + 1}, ver,
+                        stemforge.RUNTIME, "mac-app", "mac-arm64")["method"] == "manual"
     with zipfile.ZipFile(dist / f"stemforge-app-{ver}.zip") as zf:
         names = zf.namelist()
     assert "stemforge/__init__.py" in names and "stemforge/web/index.html" in names
