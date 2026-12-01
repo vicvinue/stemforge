@@ -160,3 +160,72 @@ def _choose_folder_linux(prompt: str, initial: str | None) -> str | None:
         args.append(f"--filename={initial.rstrip('/')}/")
     proc = subprocess.run(args, capture_output=True, text=True)
     return proc.stdout.strip() or None if proc.returncode == 0 else None
+
+
+# ---------------------------------------------------------------- dispositivos de audio (macOS)
+def audio_devices_state() -> tuple[tuple[int, ...], int] | None:
+    """(ids de los dispositivos de audio, id de la salida por defecto) en macOS; None en otros sistemas o si falla.
+
+    El mezclador suena dentro de WebKit, que puede quedar mudo cuando cambian los dispositivos (por ejemplo,
+    al aparecer el micrófono del iPhone por Continuidad) y no se lo avisa a la página. La app lo vigila con esto
+    y se lo comunica a la ventana para que rehaga el audio.
+    """
+    if sys.platform != "darwin":
+        return None
+    try:
+        import ctypes
+
+        ca = _coreaudio()
+
+        class Address(ctypes.Structure):
+            _fields_ = [("selector", ctypes.c_uint32), ("scope", ctypes.c_uint32), ("element", ctypes.c_uint32)]
+
+        def fourcc(code: str) -> int:
+            return int.from_bytes(code.encode("ascii"), "big")
+
+        system = 1                                              # kAudioObjectSystemObject
+        devs = Address(fourcc("dev#"), fourcc("glob"), 0)       # kAudioHardwarePropertyDevices
+        size = ctypes.c_uint32(0)
+        if ca.AudioObjectGetPropertyDataSize(system, ctypes.byref(devs), 0, None, ctypes.byref(size)):
+            return None
+        ids = (ctypes.c_uint32 * (size.value // 4))()
+        if ca.AudioObjectGetPropertyData(system, ctypes.byref(devs), 0, None, ctypes.byref(size), ids):
+            return None
+        out = Address(fourcc("dOut"), fourcc("glob"), 0)        # kAudioHardwarePropertyDefaultOutputDevice
+        default, dsize = ctypes.c_uint32(0), ctypes.c_uint32(4)
+        if ca.AudioObjectGetPropertyData(system, ctypes.byref(out), 0, None, ctypes.byref(dsize), ctypes.byref(default)):
+            return None
+        return tuple(sorted(ids)), default.value
+    except Exception:
+        return None
+
+
+_CA = None
+
+
+def _coreaudio():
+    global _CA
+    if _CA is None:
+        import ctypes
+
+        _CA = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+    return _CA
+
+
+def watch_audio_devices(on_change: Callable[[bool], None], interval: float = 2.0) -> None:
+    """Llama a on_change(cambió_la_salida) cada vez que cambian los dispositivos de audio (bucle; usar en un hilo)."""
+    import time
+
+    last = audio_devices_state()
+    if last is None:
+        return
+    while True:
+        time.sleep(interval)
+        now = audio_devices_state()
+        if now is None or now == last:
+            continue
+        try:
+            on_change(now[1] != last[1])
+        except Exception:
+            pass
+        last = now

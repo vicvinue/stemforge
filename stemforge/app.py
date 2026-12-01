@@ -232,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
+    from . import osutil
     from .server import app  # carga modelos de config, crea cola
 
     port = args.port or _free_port()
@@ -276,8 +277,16 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception:
                     pass
 
+            def _watch_audio():
+                # WebKit no avisa a la página cuando cambian los dispositivos de audio: se lo dice la app
+                def changed(output_changed: bool) -> None:
+                    window.evaluate_js(f"window.sfAudioDevicesChanged && window.sfAudioDevicesChanged({str(output_changed).lower()})")
+
+                threading.Thread(target=osutil.watch_audio_devices, args=(changed,), daemon=True).start()
+
             if sys.platform == "darwin":
                 window.events.shown += _on_shown
+                window.events.shown += _watch_audio
             icon = _find_icon() if sys.platform == "win32" else None
             if icon:
                 webview.start(icon=str(icon))

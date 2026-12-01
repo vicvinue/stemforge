@@ -813,7 +813,70 @@ const MAX_SEMI = 5, METRO_KEY = "metronome", COUNT_CLICKS = 8, PEAK_RATE = 200, 
 const DRUM_PARTS = ["kick", "snare", "toms", "hihat", "ride", "crash"], INSTR = ["drums", "bass", "guitar", "piano", "other", ...DRUM_PARTS];
 const EXTRA_COLORS = ["#ff9f6b", "#6bd4ff", "#c38bff", "#7be08a", "#ffd36b", "#ff7bc8", "#6b8cff", "#b5e06b"];
 const ICON_FOLDER = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1.75 4.25c0-.69.56-1.25 1.25-1.25h3l1.5 1.5H13c.69 0 1.25.56 1.25 1.25v6.5c0 .69-.56 1.25-1.25 1.25H3c-.69 0-1.25-.56-1.25-1.25z"/></svg>';
-function audioCtx() { if (!mixer.ctx) mixer.ctx = new (window.AudioContext || window.webkitAudioContext)(); return mixer.ctx; }
+function audioCtx() {
+  if (!mixer.ctx) {
+    mixer.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    mixer.ctx.onstatechange = () => { if (mixer.playing) setTimeout(checkAudio, 250); };
+  }
+  return mixer.ctx;
+}
+// ---- salud del audio
+// WebKit (la ventana de la app) puede dejar el AudioContext suspendido, «interrumpido» o con el reloj detenido
+// cuando macOS cambia la lista de dispositivos de audio (por ejemplo, al aparecer el micrófono del iPhone por
+// Continuidad, o al conectar unos audífonos). Mientras suena, se vigila: primero se intenta reanudar y, si no
+// vuelve, se crea un AudioContext nuevo y la reproducción sigue desde el mismo punto. Los AudioBuffer no
+// dependen del contexto, así que no hay que volver a descargar ni decodificar nada.
+const audioHealth = { wall: 0, clock: 0, stalls: 0, rebuilding: false, deviceChanged: false };
+function checkAudio() {
+  const ctx = mixer.ctx;
+  if (!ctx || !mixer.playing || audioHealth.rebuilding) { audioHealth.stalls = 0; audioHealth.wall = 0; return; }
+  const now = performance.now(), clock = ctx.currentTime;
+  const frozen = audioHealth.wall && now - audioHealth.wall > 500 && clock === audioHealth.clock;
+  if (ctx.state !== "running" || frozen) {
+    audioHealth.stalls++;
+    if (ctx.state !== "closed") ctx.resume().catch(() => {});
+  } else audioHealth.stalls = 0;
+  audioHealth.wall = now; audioHealth.clock = clock;
+  if (audioHealth.stalls >= 2 || audioHealth.deviceChanged) rebuildAudio();
+}
+setInterval(checkAudio, 1000);
+// Conecta la cadena de una pista (volumen → paneo → salida) en el contexto actual
+function wireTrack(t, ctx) {
+  const gain = ctx.createGain();
+  let panner = null;
+  if (ctx.createStereoPanner) {
+    panner = ctx.createStereoPanner();
+    panner.channelCountMode = "explicit"; panner.channelCount = 2;     // mono → L=R antes de panear (como al exportar)
+    gain.connect(panner); panner.connect(ctx.destination);
+  } else gain.connect(ctx.destination);
+  t.gain = gain; t.panner = panner;
+  if (t.volume !== undefined) { gain.gain.value = audible(t) ? t.volume : 0; if (panner) panner.pan.value = t.pan; }
+  return t;
+}
+// `start` = [posición, cuenta] para empezar a reproducir después (al pulsar ▶ tras un cambio de dispositivo)
+function rebuildAudio(start = null) {
+  if (audioHealth.rebuilding) return;
+  audioHealth.rebuilding = true; audioHealth.deviceChanged = false;
+  const was = mixer.playing || !!start, at = start ? start[0] : mixer.playing ? position() : mixer.offset;
+  stopPlayback(); mixer.offset = at;
+  const old = mixer.ctx; mixer.ctx = null;
+  try { old?.close(); } catch {}
+  const ctx = audioCtx();
+  mixer.tracks.forEach(t => wireTrack(t, ctx));
+  Object.keys(clickBufs).forEach(k => delete clickBufs[k]);
+  audioHealth.stalls = 0; audioHealth.wall = 0;
+  const go = () => { audioHealth.rebuilding = false; if (was) startPlayback(at, start ? start[1] : false); updateTime(); };
+  (ctx.state === "running" ? Promise.resolve() : ctx.resume().catch(() => {})).then(go, go);
+  console.warn("StemForge: audio reiniciado", { at, state: ctx.state });
+}
+// Cambiaron los dispositivos de audio (lo avisa la app de Mac, que vigila CoreAudio; WebKit no se lo dice a la
+// página). Basta que aparezca un micrófono para que WebKit quede mudo, así que si está sonando se rehace el
+// contexto ya (un corte de una décima, en vez de silencio); si no, al pulsar ▶.
+window.sfAudioDevicesChanged = () => {
+  audioHealth.deviceChanged = true;
+  if (mixer.playing) setTimeout(rebuildAudio, 300);
+};
+navigator.mediaDevices?.addEventListener?.("devicechange", () => window.sfAudioDevicesChanged());
 function trackColor(key) {
   const base = key.startsWith("x-") ? "" : key.split("-")[0];
   const css = base && getComputedStyle(document.documentElement).getPropertyValue("--" + base).trim();
@@ -864,15 +927,8 @@ function retime(fn) {
 const trackUrl = (key, semi) => `/api/sessions/${mixer.session.id}/tracks/${encodeURIComponent(key)}?semitones=${semi}`;
 async function fetchBuffer(key, semi) { const res = await api(trackUrl(key, semi)); return audioCtx().decodeAudioData(await res.arrayBuffer()); }
 function makeTrack(s, buf, keys) {
-  const ctx = audioCtx(), gain = ctx.createGain();
-  let panner = null;
-  if (ctx.createStereoPanner) {
-    panner = ctx.createStereoPanner();
-    panner.channelCountMode = "explicit"; panner.channelCount = 2;     // mono → L=R antes de panear (como al exportar)
-    gain.connect(panner); panner.connect(ctx.destination);
-  } else gain.connect(ctx.destination);
-  return { ...s, buffer: buf, original: buf, gain, panner, volume: defaultVolume(s.key), pan: 0, mute: defaultMuted(s.key, keys),
-           solo: false, srcs: [], peaks: peaks(buf), clips: clipsFrom(s.clips, buf.duration) };
+  return wireTrack({ ...s, buffer: buf, original: buf, volume: defaultVolume(s.key), pan: 0, mute: defaultMuted(s.key, keys),
+           solo: false, srcs: [], peaks: peaks(buf), clips: clipsFrom(s.clips, buf.duration) }, audioCtx());
 }
 // Clips: cada uno suena desde `in` hasta `out` (segundos del archivo), corrido `offset` en la línea de tiempo
 // (en el tiempo de la canción, el clip ocupa de offset+in a offset+out). Así los dos trozos de un corte siguen
@@ -1553,7 +1609,8 @@ function playClick(ctx, bus, accent, when) {
 // `at` = posición en la línea de tiempo. `countIn` = el usuario pulsó reproducir: si empieza después de la cuenta
 // de la línea de tiempo (a mitad de canción), suenan 8 clics antes y la música entra a tempo en el siguiente pulso.
 function startPlayback(at, countIn = false) {
-  const ctx = audioCtx(); if (ctx.state === "suspended") ctx.resume();
+  if (audioHealth.deviceChanged && !audioHealth.rebuilding) { rebuildAudio([at, countIn]); return; }
+  const ctx = audioCtx(); if (ctx.state !== "running") ctx.resume().catch(() => {});
   let when = ctx.currentTime + 0.06;
   mixer.counting = null;
   const tl = timeline(), P = pre();
